@@ -1,3 +1,7 @@
+# ggtree 4.5.1
+
++ `ggtree()` records the branch.length convention of the input tree as `bl_scale` in `@meta` (mirrored as `attr(p$data, "bl_scale")`): hclust-like objects use full height differences, phylo/treedata use ape-style edge lengths, so `treeio::as.phylo()` can translate back to hclust heights (2026-12-01, Tue)
+
 # ggtree 4.4.0
 
 + Bioconductor RELEASE_3_24 (2026-11-25, Wed)

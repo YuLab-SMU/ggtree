@@ -177,6 +177,29 @@ ggtree <- function(tr,
             scale_y_continuous(expand = expansion(0, 0.6))
     }
 
+    ## hclust-like objects are fortified with full height differences, while
+    ## phylo/treedata already carry ape-style (half) edge lengths. Record the
+    ## convention so as.phylo()/as.hclust() can translate it back correctly.
+    ## Written after every p$data replacement (external layout, angle column)
+    ## so that the attributes survive.
+    hclust_classes <- c("hclust", "dendrogram", "agnes", "diana", "twins",
+                        "linkage", "pvclust", "dendro", "hkmeans", "hdbscan",
+                        "bclust", "ClusterExperiment", "genoMatriXeR",
+                        "multiLocalZScore")
+    bl_scale <- if (inherits(tr, hclust_classes) &&
+                    identical(branch.length, "branch.length")) {
+        "hclust_height"
+    } else {
+        "phylo_edge"
+    }
+    p@meta <- utils::modifyList(p@meta,
+                                list(tree_class = class(tr),
+                                     bl_scale = bl_scale))
+    tree_data <- p$data
+    attr(tree_data, "tree_class") <- class(tr)
+    attr(tree_data, "bl_scale") <- bl_scale
+    p$data <- tree_data
+
     class(p) <- c("ggtree", class(p))
 
     return(p)
