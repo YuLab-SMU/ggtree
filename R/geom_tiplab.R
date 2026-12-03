@@ -7,8 +7,8 @@
 ##' automatically adjust the angle of the tip labels to the tree by 
 ##' internally calling 'geom_tiplab2'.
 ##'
-##' Long labels can extend beyond the plot panel. Add space on the x axis
-##' based on the plotted tree width. With `branch.length = "none"`, the x
+##' Long labels can extend beyond the plot panel. Use `ggplot2::xlim()`
+##' to add space based on the plotted tree width. With `branch.length = "none"`, the x
 ##' coordinates describe the tree layout instead of branch lengths, so use
 ##' the x range of that plot when choosing the added space.
 ##'
@@ -98,7 +98,7 @@
 ##' tr <- rtree(5)
 ##' tr$tip.label <- paste("A long tip label for", tr$tip.label)
 ##' p <- ggtree(tr, branch.length = "none")
-##' xrange <- range(p$data$x)
+##' xrange <- range(p$data$x, na.rm = TRUE)
 ##' p + geom_tiplab(aes(label = paste("Sample", label))) +
 ##'     ggplot2::xlim(xrange[1], xrange[2] + 0.5 * diff(xrange))
 ##' @references 
