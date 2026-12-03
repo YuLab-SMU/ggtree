@@ -197,11 +197,14 @@ GeomHilightRect <- ggproto("GeomHilightRect", Geom,
                                        gradient.direction <- match.arg(gradient.direction, c("rt", "tr"))
                                        flipped <- inherits(coord, "CoordFlip")
                                        rects <- lapply(split(coords, seq_len(nrow(coords))), function(row){
+                                                     # The transformed bounds retain their root-to-tip order.
+                                                     reversed <- if (flipped) row$ymin > row$ymax else row$xmin > row$xmax
+                                                     ends <- if (isTRUE(reversed)) c(1, 0) else c(0, 1)
                                                      fill <- grid::linearGradient(
-                                                                 x1 = if (flipped) 0.5 else 0,
-                                                                 x2 = if (flipped) 0.5 else 1,
-                                                                 y1 = if (flipped) 0 else 0.5,
-                                                                 y2 = if (flipped) 1 else 0.5,
+                                                                 x1 = if (flipped) 0.5 else ends[1],
+                                                                 x2 = if (flipped) 0.5 else ends[2],
+                                                                 y1 = if (flipped) ends[1] else 0.5,
+                                                                 y2 = if (flipped) ends[2] else 0.5,
                                                                  colours = if(gradient.direction == "rt"){
                                                                                alpha(c(row$fill, "white"), row$alpha)
                                                                            }else{
@@ -210,9 +213,10 @@ GeomHilightRect <- ggproto("GeomHilightRect", Geom,
                                                                  stops = seq(0, 1, length.out = gradient.length.out)
                                                              )
                                                      rectGrob(
-                                                         x = row$xmin, y = row$ymax, 
-                                                         width = row$xmax - row$xmin, 
-                                                         height = row$ymax - row$ymin,
+                                                         x = min(row$xmin, row$xmax),
+                                                         y = max(row$ymin, row$ymax),
+                                                         width = abs(row$xmax - row$xmin),
+                                                         height = abs(row$ymax - row$ymin),
                                                          default.units = "native",
                                                          just = c("left", "top"),
                                                          gp = gpar(col = row$colour,
