@@ -908,8 +908,8 @@ ggplot_add.taxalink <- function(object, plot, object_name, ...){
             taxa2 <- as.vector(object$data[[as_name(object$mapping$taxa2)]])
         }
     }else{
-        taxa1 <- object$taxa1
-        taxa2 <- object$taxa2
+        taxa1 <- as.vector(object$taxa1)
+        taxa2 <- as.vector(object$taxa2)
     }
     node1 <- taxa2node(plot$data, taxa1)
     node2 <- taxa2node(plot$data, taxa2)
