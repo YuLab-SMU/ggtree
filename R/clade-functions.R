@@ -319,6 +319,7 @@ expand <- function(tree_view=NULL, node) {
 ##'
 ##' @title rotate
 ##' @inheritParams get_taxa_name
+##' @param node node number of the clade to rotate. Selecting a tip leaves the tree unchanged.
 ##' @return ggplot2 object
 ##' @export
 ##' @examples
@@ -330,6 +331,13 @@ rotate <- function(tree_view=NULL, node) {
     tree_view %<>% get_tree_view
 
     df <- tree_view$data
+    if (missing(node) || !is.numeric(node) || length(node) != 1L ||
+        is.na(node_index <- match(node, df$node))) {
+        stop("node must be an existing node number")
+    }
+    if (df$isTip[node_index]) {
+        return(tree_view)
+    }
     ## sp <- get.offspring.df(df, node)
     ## sp_idx <- with(df, match(sp, node))
     ## tip <- sp[df$isTip[sp_idx]]
