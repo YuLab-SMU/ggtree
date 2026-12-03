@@ -195,12 +195,13 @@ GeomHilightRect <- ggproto("GeomHilightRect", Geom,
                                            cli_alert_warning("The round rectangular and gradient are not applied simultaneously")
                                        }
                                        gradient.direction <- match.arg(gradient.direction, c("rt", "tr"))
+                                       flipped <- inherits(coord, "CoordFlip")
                                        rects <- lapply(split(coords, seq_len(nrow(coords))), function(row){
                                                      fill <- grid::linearGradient(
-                                                                 x1 = 0,
-                                                                 x2 = 1,
-                                                                 y1 = 0.5,
-                                                                 y2 = 0.5,
+                                                                 x1 = if (flipped) 0.5 else 0,
+                                                                 x2 = if (flipped) 0.5 else 1,
+                                                                 y1 = if (flipped) 0 else 0.5,
+                                                                 y2 = if (flipped) 1 else 0.5,
                                                                  colours = if(gradient.direction == "rt"){
                                                                                alpha(c(row$fill, "white"), row$alpha)
                                                                            }else{
