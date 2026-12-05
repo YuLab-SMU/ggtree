@@ -62,6 +62,11 @@ add subplots as insets in a tree
 \details{
 Users can also use
 }
+\details{
+These insets require Cartesian coordinates. For circular, fan, or radial
+trees, use a coordinate-aware layer such as \code{ggpp::geom_plot()} to
+position subplot grobs at tree nodes.
+}
 \references{
 For demonstration of this function, please refer to chapter 8.3 of
 \emph{Data Integration, Manipulation and Visualization of Phylogenetic Trees}

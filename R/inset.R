@@ -16,6 +16,9 @@
 ##' @param reverse_x whether to reverse x axis of the charts by 'ggplot2::scale_x_reverse', defaults to 'FALSE'
 ##' @param reverse_y whether to reverse y axis of the charts by 'ggplot2::scale_y_reverse', defaults to 'FALSE'
 ##' @return inset layer
+##' @details These insets require Cartesian coordinates. For circular, fan, or
+##'   radial trees, use a coordinate-aware layer such as
+##'   \code{ggpp::geom_plot()} to position subplot grobs at tree nodes.
 ##' @export
 ##' @author Guangchuang Yu
 ##' @references
@@ -41,6 +44,11 @@ geom_inset <- function(insets, width = .1, height = .1, hjust = 0, vjust = 0,
 ##' @author Guangchuang Yu
 inset <- function(tree_view, insets, width, height, hjust=0, vjust=0,
                   x="node", reverse_x=FALSE, reverse_y=FALSE) {
+
+    if (!inherits(tree_view$coordinates, "CoordCartesian")) {
+        stop("Tree insets require Cartesian coordinates. For circular, fan, or radial trees, use ggpp::geom_plot().",
+             call. = FALSE)
+    }
 
     if(width < 0 || width > 1)
         stop("width should be in range of (0,1)")
