@@ -125,8 +125,11 @@
         mcols(res)$.panel <- factor(lv[length(lv)], levels=lv)
     } else if (is(.data, "data.frame") || is(.data, "tbl_df")) {
         .data <- as.data.frame(.data)
-        ## res <- merge(df[, c('label', 'y')], data, by.x='label', by.y=1) ## , all.x=TRUE)
-        res <- merge(df[, !names(df) %in% c('node', 'parent', 'x', 'branch', 'angle')], .data, by.x='label', by.y=1)
+        ## Prefer annotation data for shared variables, keeping the tree's
+        ## label and y coordinates for alignment.
+        shared <- setdiff(names(.data)[-1], c('label', 'y', '.panel'))
+        tree_cols <- setdiff(names(df), c('node', 'parent', 'x', 'branch', 'angle', shared))
+        res <- merge(as.data.frame(df)[, tree_cols, drop=FALSE], .data, by.x='label', by.y=1)
         res[[".panel"]] <- factor(lv[length(lv)], levels=lv)
         res <- res[order(res$y),]
     } else if (is.function(.data)){
