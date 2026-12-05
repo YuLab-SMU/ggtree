@@ -18,9 +18,12 @@ rotate_tree <- function(treeview, angle) {
     for (i in seq_along(treeview$layers)) {
         layer <- treeview$layers[[i]]
         data <- layer$data
-        if (is.data.frame(data) && ".ggtree_auto_angle" %in% names(data)) {
-            auto <- data$.ggtree_auto_angle
-            data$angle[auto] <- (data$angle[auto] + angle) %% 360
+        if (is.data.frame(data) && ".ggtree_horizontal" %in% names(data)) {
+            auto <- !is.na(data$.ggtree_auto_angle)
+            data$.ggtree_auto_angle[auto] <- (data$.ggtree_auto_angle[auto] + angle) %% 360
+            data$angle[auto] <- mapply(adjust_cladelabel_angle,
+                                       data$.ggtree_auto_angle[auto],
+                                       data$.ggtree_horizontal[auto])
             treeview$layers[[i]] <- local({
                 old_layer <- layer
                 ggplot2::ggproto(NULL, old_layer, data = data)
