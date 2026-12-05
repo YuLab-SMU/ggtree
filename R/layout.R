@@ -15,6 +15,18 @@
 rotate_tree <- function(treeview, angle) {
     treeview <- treeview + coord_polar(theta='y', start=(angle-90)/180*pi, -1)
     treeview$data$angle <- treeview$data$angle + angle
+    for (i in seq_along(treeview$layers)) {
+        layer <- treeview$layers[[i]]
+        data <- layer$data
+        if (is.data.frame(data) && ".ggtree_auto_angle" %in% names(data)) {
+            auto <- data$.ggtree_auto_angle
+            data$angle[auto] <- (data$angle[auto] + angle) %% 360
+            treeview$layers[[i]] <- local({
+                old_layer <- layer
+                ggplot2::ggproto(NULL, old_layer, data = data)
+            })
+        }
+    }
     treeview$plot_env <- build_new_plot_env(treeview$plot_env)
     assign("layout", "circular", envir = treeview$plot_env)
     return(treeview)
