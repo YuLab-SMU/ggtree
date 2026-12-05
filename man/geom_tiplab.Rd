@@ -111,11 +111,24 @@ but also supports image geom to label tip with image files or phylopics.
 For adding tip labels to a tree with circular layout, 'geom_tiplab' will
 automatically adjust the angle of the tip labels to the tree by
 internally calling 'geom_tiplab2'.
+
+Long labels can extend beyond the plot panel. Use \code{ggplot2::xlim()}
+to add space based on the plotted tree width. With \code{branch.length = "none"}, the x
+coordinates describe the tree layout instead of branch lengths, so use
+the x range of that plot when choosing the added space.
 }
 \examples{
 require(ape)
 tr <- rtree(10)
 ggtree(tr) + geom_tiplab()
+
+set.seed(123)
+tr <- rtree(5)
+tr$tip.label <- paste("A long tip label for", tr$tip.label)
+p <- ggtree(tr, branch.length = "none")
+xrange <- range(p$data$x, na.rm = TRUE)
+p + geom_tiplab(aes(label = paste("Sample", label))) +
+    ggplot2::xlim(xrange[1], xrange[2] + 0.5 * diff(xrange))
 }
 \references{
 For more detailed demonstration, please refer to chapter 4.3.3 of
