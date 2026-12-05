@@ -25,6 +25,16 @@ annotation of phylogenetic trees and other tree-like structures with
 their annotation data.<br><br>See also
 <https://yulab-smu.top/contribution-tree-data/>
 
+## Installation
+
+Install the release version from [Bioconductor](https://bioconductor.org/packages/ggtree):
+
+```r
+if (!requireNamespace("BiocManager", quietly = TRUE))
+    install.packages("BiocManager")
+BiocManager::install("ggtree")
+```
+
 ## :writing_hand: Authors
 
 Guangchuang YU
