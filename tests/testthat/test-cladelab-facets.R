@@ -13,7 +13,19 @@ test_that('clade labels in a multi-tree plot use their own tree and facet', {
     text_layers <- Filter(function(layer) 'label' %in% names(layer), built$data)
     labels <- do.call(rbind, lapply(text_layers, function(layer) layer[c('label', 'PANEL')]))
     expect_setequal(labels$label, c('A', 'B', 'C'))
-    expect_equal(length(unique(labels$PANEL)), 2L)
+    panels <- built$layout$layout
+    expect_equal(as.character(panels$.id[match(labels$PANEL, panels$PANEL)]),
+                 c(A = 'lg', B = 'lg', C = 'sm')[labels$label] |> unname())
+
+    base <- ggtree(trees)
+    named <- data.frame(.id = 'sm', node_id = 5, text = 'Small only')
+    attached <- base +
+        geom_cladelab(data = named, mapping = ggplot2::aes(node = node_id, label = text)) +
+        ggplot2::facet_wrap(~ .id)
+    new_layers <- attached$layers[seq.int(length(base$layers) + 1L, length(attached$layers))]
+    expect_length(new_layers, 2L)
+    expect_true(all(vapply(new_layers, function(layer) all(layer$data$.id == 'sm'), logical(1))))
+    expect_no_error(ggplot2::ggplot_build(attached))
 
     single <- ggtree(ape::rtree(3)) + geom_cladelab(node = 5, label = 'single')
     expect_s3_class(ggplot2::ggplot_build(single), 'ggplot_built')

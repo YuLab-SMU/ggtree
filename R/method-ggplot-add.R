@@ -397,6 +397,9 @@ ggplot_add.cladelab <- function(object, plot, object_name, ...){
                 annotation <- object
                 if (is.data.frame(annotation$data) && ".id" %in% names(annotation$data)) {
                     annotation$data <- annotation$data[which(annotation$data$.id == id), , drop=FALSE]
+                    if (!nrow(annotation$data)) {
+                        next
+                    }
                 }
                 plot$data <- tree
                 n_previous <- length(plot$layers)
