@@ -45,6 +45,7 @@ Imports:
 Suggests:
     emojifont,
     ggimage,
+    ggpp,
     ggplotify,
     shadowtext,
     grDevices,
