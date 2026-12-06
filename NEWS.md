@@ -1,3 +1,9 @@
+# ggtree 4.5.1.001
+
++ `groupOTU()` stops with a clear message when none of the labels in a group match the tree labels, instead of failing later with a cryptic error (2026-12-05, Sat, #307)
++ document installation from Bioconductor in the README (2026-12-04, Fri, #650)
++ `geom_tiplab()` documents how to make room for long tip labels with `ggplot2::xlim()`, including the `branch.length = "none"` case where x is a layout coordinate rather than a branch length (2026-12-02, Wed, #535)
+
 # ggtree 4.5.1
 
 + `ggtree()` records the branch.length convention of the input tree as `bl_scale` in `@meta` (mirrored as `attr(p$data, "bl_scale")`): hclust-like objects use full height differences, phylo/treedata use ape-style edge lengths, so `treeio::as.phylo()` can translate back to hclust heights (2026-12-01, Tue)
