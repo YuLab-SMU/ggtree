@@ -1,5 +1,8 @@
-# ggtree 4.5.1.001
+# ggtree 4.5.1.002
 
++ `facet_plot()` (via `%+>%`) uses the supplied data for columns that also exist in the tree data, so a facet variable sharing its name with an annotation column keeps the values you passed in (2026-12-05, Sat, #575)
++ `geom_inset()` draws insets on circular, fan, and radial trees through `ggpp::geom_plot()` in transformed coordinates, where `width` and `height` are fractions of the panel size (2026-12-04, Fri, #599)
++ `geom_hilight()` with `gradient.direction` orients the gradient along the transformed axis, so highlights keep running root-to-tip under `coord_flip()`, and draws each rectangle from its transformed bounds (2026-12-02, Wed, #628)
 + `groupOTU()` stops with a clear message when none of the labels in a group match the tree labels, instead of failing later with a cryptic error (2026-12-05, Sat, #307)
 + document installation from Bioconductor in the README (2026-12-04, Fri, #650)
 + `geom_tiplab()` documents how to make room for long tip labels with `ggplot2::xlim()`, including the `branch.length = "none"` case where x is a layout coordinate rather than a branch length (2026-12-02, Wed, #535)
