@@ -904,16 +904,17 @@ ggplot_add.taxalink <- function(object, plot, object_name, ...){
         if (is.null(object$mapping) || is.null(object$mapping$taxa1) || is.null(object$mapping$taxa2)){
             abort("when data is provided, the mapping also should be provided, and taxa1, taxa2 are required aesthetics.")
         }else{
-            node1 <- taxa2node(plot$data, as.vector(object$data[[as_name(object$mapping$taxa1)]]))
-            node2 <- taxa2node(plot$data, as.vector(object$data[[as_name(object$mapping$taxa2)]]))
+            taxa1 <- as.vector(object$data[[as_name(object$mapping$taxa1)]])
+            taxa2 <- as.vector(object$data[[as_name(object$mapping$taxa2)]])
         }
     }else{
-        node1 <- taxa2node(plot$data, object$taxa1)
-        node2 <- taxa2node(plot$data, object$taxa2)
+        taxa1 <- as.vector(object$taxa1)
+        taxa2 <- as.vector(object$taxa2)
     }
+    node1 <- taxa2node(plot$data, taxa1)
+    node2 <- taxa2node(plot$data, taxa2)
     if (any(is.na(node1)) || any(is.na(node2))){
-        missingtaxa <- c(as.vector(object$data[[as_name(object$mapping$taxa1)]])[is.na(node1)], 
-                         as.vector(object$data[[as_name(object$mapping$taxa2)]])[is.na(node2)])
+        missingtaxa <- c(taxa1[is.na(node1)], taxa2[is.na(node2)])
         abort(paste0("The taxa: ", paste(missingtaxa, collapse=", "), " can not be found.")) 
     }
     x <- plot$data$x
