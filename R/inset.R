@@ -2,9 +2,6 @@
 ##' stats or data associated with selected nodes in the tree. These ggplot objects can be any 
 ##' kind of charts or hybrid of of these charts.
 ##' 
-##' Users can also use 
-##' 
-##' 
 ##' @title geom_inset
 ##' @rdname inset
 ##' @param insets a list of ggplot objects, named by node number
@@ -16,6 +13,9 @@
 ##' @param reverse_x whether to reverse x axis of the charts by 'ggplot2::scale_x_reverse', defaults to 'FALSE'
 ##' @param reverse_y whether to reverse y axis of the charts by 'ggplot2::scale_y_reverse', defaults to 'FALSE'
 ##' @return inset layer
+##' @details Circular, fan, and radial trees use the optional ggpp package to
+##'   position insets in transformed coordinates. For these layouts, width
+##'   and height are fractions of the panel width and height.
 ##' @export
 ##' @author Guangchuang Yu
 ##' @references
@@ -64,6 +64,19 @@ inset <- function(tree_view, insets, width, height, hjust=0, vjust=0,
         xx <- -xx
     if (reverse_y)
         yy <- -yy
+
+    if (!inherits(tree_view$coordinates, "CoordCartesian")) {
+        if (!requireNamespace("ggpp", quietly = TRUE)) {
+            stop("Install ggpp to draw tree insets in non-Cartesian coordinates.",
+                 call. = FALSE)
+        }
+        plot_data <- data.frame(x = xx, y = yy)
+        plot_data$subplot <- unname(insets)
+        return(tree_view + ggpp::geom_plot(
+            data = plot_data, mapping = ggplot2::aes(x = .data$x, y = .data$y, label = .data$subplot),
+            vp.width = width, vp.height = height, inherit.aes = FALSE
+        ))
+    }
 
     width <- width * diff(range(tree_view$data$x, na.rm = TRUE))
     height <- height * diff(range(tree_view$data$y, na.rm = TRUE))

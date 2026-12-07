@@ -60,7 +60,9 @@ kind of charts or hybrid of of these charts.
 add subplots as insets in a tree
 }
 \details{
-Users can also use
+Circular, fan, and radial trees use the optional ggpp package to
+position insets in transformed coordinates. For these layouts, width
+and height are fractions of the panel width and height.
 }
 \references{
 For demonstration of this function, please refer to chapter 8.3 of
