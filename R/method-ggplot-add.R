@@ -478,6 +478,11 @@ ggplot_add.cladelab <- function(object, plot, object_name, ...){
                                      align=da_node_label$align, 
                                      extend=da_node_label$extend)
     }
+    if (layout %in% c("circular", "radial", "fan", "inward_circular") &&
+        any(da_node_label$angle == "auto", na.rm = TRUE)) {
+        # rotate_tree() updates automatic angles in materialized label layers.
+        textdata$.ggtree_horizontal <- da_node_label$horizontal
+    }
     if (!is.null(object$data) && !is.null(object$mapping)){
         object$data <- object$data[,!colnames(object$data) %in% c("x", "xend", "y", "yend", "label", "angle"),drop=FALSE]
         textdata <- merge(textdata, object$data, by.x="node", by.y=as_name(object$mapping$node))

@@ -276,7 +276,8 @@ get_cladelabel_position <- function(data, node, offset, align,
 
     mx <- mx * adjustRatio + offset
 
-    data.frame(x=mx, xend=mx, y=df$y, yend=df$yend, angle=angle)
+    data.frame(x=mx, xend=mx, y=df$y, yend=df$yend, angle=angle,
+               .ggtree_auto_angle=df$.ggtree_auto_angle)
 }
 
 # get x, y and yend of clade region.
@@ -297,9 +298,10 @@ get_cladelabel_position_ <- function(data, node, angle = "auto", extend = 0, hor
     d <- data.frame(x=mx, y=min(y) - extend[2], yend=max(y) + extend[1])
     if (missing(angle))
         return(d)
+    d$.ggtree_auto_angle <- NA_real_
     if (angle == "auto") {
-        d$angle <- mean(range(sp.df$angle, na.rm=TRUE), na.rm=TRUE)
-        d$angle <- adjust_cladelabel_angle(angle=d$angle, horizontal=horizontal)
+        d$.ggtree_auto_angle <- mean(range(sp.df$angle, na.rm=TRUE), na.rm=TRUE) %% 360
+        d$angle <- adjust_cladelabel_angle(angle=d$.ggtree_auto_angle, horizontal=horizontal)
     } else {
         d$angle <- angle
     }
