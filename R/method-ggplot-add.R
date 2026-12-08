@@ -388,6 +388,31 @@ ggplot_add.cladelabel <- function(object, plot, object_name, ...) {
 ##' @method ggplot_add cladelab
 ##' @export
 ggplot_add.cladelab <- function(object, plot, object_name, ...){
+    if (".id" %in% names(plot$data)) {
+        trees <- split(plot$data, plot$data$.id, drop=TRUE)
+        if (length(trees) > 1L) {
+            all_trees <- plot$data
+            for (tree in trees) {
+                id <- tree$.id[1]
+                annotation <- object
+                if (is.data.frame(annotation$data) && ".id" %in% names(annotation$data)) {
+                    annotation$data <- annotation$data[which(annotation$data$.id == id), , drop=FALSE]
+                    if (!nrow(annotation$data)) {
+                        next
+                    }
+                }
+                plot$data <- tree
+                n_previous <- length(plot$layers)
+                plot <- ggplot_add.cladelab(annotation, plot, object_name, ...)
+                added <- seq_along(plot$layers)
+                for (i in added[added > n_previous]) {
+                    plot$layers[[i]]$data$.id <- id
+                }
+            }
+            plot$data <- all_trees
+            return(plot)
+        }
+    }
     #layout <- get("layout", envir=plot$plot_env)
     layout <- get_layout(plot)
     if (is.null(object$mapping) && (is.null(object$node) || is.null(object$label))){
@@ -435,6 +460,9 @@ ggplot_add.cladelab <- function(object, plot, object_name, ...){
                                     label=as.vector(object$data[[quo_name(object$mapping$label)]]))
     }else{
         da_node_label <-data.frame(node=object$node, label=object$label)
+    }
+    if (!nrow(da_node_label)) {
+        return(plot)
     }
     default_raw_aes <- list(offset=0, offset.text=0, align=FALSE, angle=0, extend=0, horizontal=TRUE)
     default_raw_aes <- reset_params(defaultp=default_raw_aes, inputp=object$params, type="other")
