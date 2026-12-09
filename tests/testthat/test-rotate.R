@@ -1,0 +1,11 @@
+test_that("rotate leaves a tip unchanged and validates the node", {
+    tree <- ape::read.tree(text = "((a:1,b:1):1,c:1);")
+    p <- ggtree(tree)
+    tips <- match(c("a", "b"), p$data$label)
+    rotated <- rotate(p, p$data$parent[tips[1]])
+    expect_equal(rotated$data$y[tips], rev(p$data$y[tips]))
+    expect_identical(rotate(p, p$data$node[tips[1]])$data, p$data)
+    expect_error(rotate(p), "existing node number")
+    expect_error(rotate(p, NULL), "existing node number")
+    expect_error(rotate(p, 100L), "existing node number")
+})
