@@ -319,6 +319,8 @@ expand <- function(tree_view=NULL, node) {
 ##'
 ##' @title rotate
 ##' @inheritParams get_taxa_name
+##' @param node internal node number of the clade to rotate. A tip node is not
+##'     supported because it has no children to swap.
 ##' @return ggplot2 object
 ##' @export
 ##' @examples
@@ -330,6 +332,16 @@ rotate <- function(tree_view=NULL, node) {
     tree_view %<>% get_tree_view
 
     df <- tree_view$data
+    if (missing(node) || is.null(node)) {
+        stop("`node` is required and must be an internal node; rotating the whole tree is not supported.", call. = FALSE)
+    }
+    idx <- which(df$node == node)
+    if (!length(idx)) {
+        stop("`node` was not found in the tree data.", call. = FALSE)
+    }
+    if (isTRUE(df$isTip[idx])) {
+        stop("`node` is a tip; rotate() only works on internal nodes, which have children to swap.", call. = FALSE)
+    }
     ## sp <- get.offspring.df(df, node)
     ## sp_idx <- with(df, match(sp, node))
     ## tip <- sp[df$isTip[sp_idx]]
@@ -354,6 +366,12 @@ rotate <- function(tree_view=NULL, node) {
     }
 
     tree_view$data <- calculate_angle(df)
+
+    if (is.viewClade(tree_view)) {
+        vc_node <- attr(tree_view, 'viewClade_node')
+        tree_view <- viewClade(tree_view, vc_node)
+    }
+
     tree_view
 }
 

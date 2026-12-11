@@ -1,3 +1,7 @@
+# ggtree 4.5.1.006
+
++ `rotate()` now rejects tip nodes with a clear message instead of producing `NaN` coordinates and dropping the branch (#373), and re-applies `viewClade()` so a zoomed view follows the rotated clade (#652)
+
 # ggtree 4.5.1.005
 
 + `layout_rotate()` and `layout_flip()` also rotate highlight rectangles and keep `aes(x = branch)` labels on the branch midpoints after the turn (2026-12-11, Fri, #528)

@@ -9,7 +9,8 @@ rotate(tree_view = NULL, node)
 \arguments{
 \item{tree_view}{tree view (i.e. the ggtree object). If tree_view is NULL, the last ggplot object will be used.}
 
-\item{node}{internal node number to specify a clade. If NULL, using the whole tree}
+\item{node}{internal node number of the clade to rotate. A tip node is not
+supported because it has no children to swap.}
 }
 \value{
 ggplot2 object
