@@ -90,10 +90,78 @@ ggplot_add.geom_range <- function(object, plot, object_name, ...) {
     ggplot_add(obj, plot, object_name, ...)
 }
 
+## Rotate the nodes and the materialised annotation layers of a plot in
+## Cartesian coordinates. `flip` transposes x and y, otherwise the points
+## turn by `angle` degrees around the centre of the tree.
+rotate_plot_xy <- function(plot, angle = 0, flip = FALSE) {
+    d <- plot$data
+    if (!"x" %in% names(d) || !"y" %in% names(d)) return(plot)
+
+    cx <- mean(range(d$x, na.rm = TRUE))
+    cy <- mean(range(d$y, na.rm = TRUE))
+    a <- angle * pi / 180
+    xy <- function(x, y) {
+        if (flip) return(list(x = y, y = x))
+        list(x = cx + (x - cx)*cos(a) - (y - cy)*sin(a),
+             y = cy + (x - cx)*sin(a) + (y - cy)*cos(a))
+    }
+
+    turn <- function(df) {
+        if (!is.data.frame(df)) return(df)
+        for (pair in list(c("x", "y"), c("xend", "yend"))) {
+            if (all(pair %in% names(df))) {
+                p <- xy(df[[pair[1]]], df[[pair[2]]])
+                df[[pair[1]]] <- p$x
+                df[[pair[2]]] <- p$y
+            }
+        }
+        if ("angle" %in% names(df)) {
+            df$angle <- if (flip) 90 - df$angle else (df$angle + angle) %% 360
+        }
+        ## theta_label is the clade-label angle in half-rotation units (180°)
+        if ("theta_label" %in% names(df)) {
+            df$theta_label <- if (flip) (0.5 - df$theta_label) %% 2 else
+                                      (df$theta_label + angle/180) %% 2
+        }
+        if (".ggtree_auto_angle" %in% names(df)) {
+            auto <- !is.na(df$.ggtree_auto_angle)
+            df$.ggtree_auto_angle[auto] <-
+                if (flip) 90 - df$.ggtree_auto_angle[auto] else
+                    (df$.ggtree_auto_angle[auto] + angle) %% 360
+            if ("angle" %in% names(df) && ".ggtree_horizontal" %in% names(df)) {
+                df$angle[auto] <- mapply(adjust_cladelabel_angle,
+                                         df$.ggtree_auto_angle[auto],
+                                         df$.ggtree_horizontal[auto])
+            }
+        }
+        df
+    }
+
+    plot$data <- turn(d)
+    ## layers are ggproto environments: replace them instead of updating in
+    ## place, otherwise the plot passed in would be modified as well.
+    for (i in seq_along(plot$layers)) {
+        old <- plot$layers[[i]]
+        plot$layers[[i]] <- local({
+            layer <- old
+            ggplot2::ggproto(NULL, layer, data = turn(layer$data))
+        })
+    }
+    plot$plot_env <- build_new_plot_env(plot$plot_env)
+    plot
+}
+
 ##' @method ggplot_add layout_ggtree
 ##' @importFrom ggplot2 expansion
 ##' @export
 ggplot_add.layout_ggtree <- function(object, plot, object_name, ...) {
+    if (object$layout == 'rotate') {
+        return(rotate_plot_xy(plot, angle = object$angle))
+    }
+    if (object$layout == 'flip') {
+        return(rotate_plot_xy(plot, flip = TRUE))
+    }
+
     if(object$layout == 'fan') {
         return(open_tree(plot, object$angle))
     }

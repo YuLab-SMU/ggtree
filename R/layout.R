@@ -147,3 +147,41 @@ layout_ggtree <- function(layout = 'rectangular', angle = 180, xlim = NULL) {
               class = 'layout_ggtree')
 }
 
+##' rotate a tree view in Cartesian coordinates
+##'
+##' `layout_rotate()` turns the tree and every annotation layer by `angle`
+##' degrees counter-clockwise around the centre of the plot. Label angles are
+##' turned by the same amount, so they keep pointing along the branches.
+##' Unlike [rotate_tree()] it does not switch to polar coordinates, hence it
+##' works for rectangular and unrooted (e.g. `daylight`, `equal_angle`)
+##' layouts alike.
+##'
+##' @title layout_rotate
+##' @param angle angle in degrees to rotate counter-clockwise
+##' @return a `layout_ggtree` object to be added to a tree view
+##' @export
+##' @examples
+##' tree <- ape::rtree(20)
+##' p <- ggtree(tree, layout = "daylight") + geom_tiplab(aes(angle = angle))
+##' p + layout_rotate(90)
+layout_rotate <- function(angle = 90) {
+    layout_ggtree("rotate", angle = angle)
+}
+
+##' flip the x and y axes of a tree view
+##'
+##' `layout_flip()` swaps the x and y coordinates of the tree and of every
+##' annotation layer. It is the data-level counterpart of `coord_flip()` that
+##' also turns the label angles, so the labels follow the flipped tree.
+##'
+##' @title layout_flip
+##' @return a `layout_ggtree` object to be added to a tree view
+##' @export
+##' @examples
+##' tree <- ape::rtree(20)
+##' p <- ggtree(tree, layout = "daylight") + geom_tiplab(aes(angle = angle))
+##' p + layout_flip()
+layout_flip <- function() {
+    layout_ggtree("flip")
+}
+

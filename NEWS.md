@@ -1,3 +1,7 @@
+# ggtree 4.5.1.004
+
++ new `layout_rotate()` and `layout_flip()` turn a tree and its annotations in Cartesian coordinates, keeping tip and clade label angles aligned with the branches; unlike `coord_flip()` they rotate text and work for unrooted layouts such as `daylight` and `equal_angle` (2026-12-11, Fri, #528)
+
 # ggtree 4.5.1.003
 
 + `layout_dendrogram()` keeps calendar-year labels on the reversed axis of a time-scaled tree (`mrsd`), whether the x coordinates are decimal years or `Date`; plain distances and `hclust` input are unchanged (2026-12-11, Fri, #584)
