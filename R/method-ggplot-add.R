@@ -99,8 +99,17 @@ ggplot_add.layout_ggtree <- function(object, plot, object_name, ...) {
     }
 
     if (object$layout == 'dendrogram') {
+        mrsd <- get0("mrsd", envir = plot$plot_env)
+        date_x <- !is.null(mrsd) && inherits(plot$data$x, "Date")
         plot <- revts(plot)
-        obj <- list(scale_x_reverse(labels = function(x){-x}),
+        labels <- if (is.null(mrsd)) {
+            function(x) -x
+        } else if (date_x) {
+            function(x) format(as.Date(mrsd) + x, "%Y")
+        } else {
+            function(x) round(Date2decimal(mrsd) + x)
+        }
+        obj <- list(scale_x_reverse(labels = labels),
                     coord_flip(clip = 'off')
                     )
     } else if (object$layout == 'circular' || object$layout == "inward_circular") {

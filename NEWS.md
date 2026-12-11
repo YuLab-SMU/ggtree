@@ -1,3 +1,7 @@
+# ggtree 4.5.1.003
+
++ `layout_dendrogram()` keeps calendar-year labels on the reversed axis of a time-scaled tree (`mrsd`), whether the x coordinates are decimal years or `Date`; plain distances and `hclust` input are unchanged (2026-12-11, Fri, #584)
+
 # ggtree 4.5.1.002
 
 + `facet_plot()` (via `%+>%`) uses the supplied data for columns that also exist in the tree data, so a facet variable sharing its name with an annotation column keeps the values you passed in (2026-12-05, Sat, #575)
