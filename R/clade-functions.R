@@ -366,6 +366,17 @@ rotate <- function(tree_view=NULL, node) {
     }
 
     tree_view$data <- calculate_angle(df)
+    ## fan angles are scaled to the open angle, not the full turn that
+    ## calculate_angle() assumes; recompute them for the new tip order (#499).
+    if (identical(get_layout(tree_view), "fan")) {
+        open.angle <- get0("open.angle", envir = tree_view$plot_env)
+        if (!is.null(open.angle) && open.angle > 0) {
+            n <- nrow(df)
+            nn <- n * (1 + open.angle/(360 - open.angle))
+            idx <- match(seq_len(n), order(df$y))
+            tree_view$data$angle <- (360/(2 + nn) * (seq_len(n) + 1))[idx]
+        }
+    }
 
     if (is.viewClade(tree_view)) {
         vc_node <- attr(tree_view, 'viewClade_node')

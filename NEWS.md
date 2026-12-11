@@ -1,3 +1,7 @@
+# ggtree 4.5.1.007
+
++ `rotate()` keeps the fan layout's `open.angle` scaling on tip labels after rotation, instead of resetting them to a full turn (2026-12-11, Fri, #499)
+
 # ggtree 4.5.1.006
 
 + `rotate()` now rejects tip nodes with a clear message instead of producing `NaN` coordinates and dropping the branch (#373), and re-applies `viewClade()` so a zoomed view follows the rotated clade (#652)
