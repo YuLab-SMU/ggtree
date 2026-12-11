@@ -355,14 +355,21 @@ rotate <- function(tree_view=NULL, node) {
     jj <- ii[order(sp.df$y[ii])]
     sp.df[jj,"y"] <- rev(sp.df$y[jj])
     sp.df[-jj, "y"] <- NA
-    sp.df <- re_assign_ycoord_df(sp.df, tip)
 
+    ## re_assign_ycoord_df needs the parent rows to work out the child order;
+    ## pass the whole table with only the clade rows blanked, not the
+    ## truncated clade table (which left internal y as NA and dropped branches).
+    outside <- which(is.na(df$y) & !seq_along(df$y) %in% sp_idx)
     df[sp_idx, "y"] <- sp.df$y
+    df <- re_assign_ycoord_df(df, tip)
+    ## a full-table fill also reaches NA rows outside the clade; keep those
+    ## blank so callers that hid a branch are not silently changed.
+    df$y[outside] <- NA
     ## df$node == node is TRUE when node was root
     df[df$node == node, "y"] <- mean(df$y[df$parent == node & df$node != node])
     pnode <- df$parent[df$node == node]
     if (pnode != node && !is.na(pnode)) {
-        df[df$node == pnode, "y"] <- mean(df$y[df$parent == pnode])
+        df[df$node == pnode, "y"] <- mean(df$y[df$parent == pnode & df$node != pnode])
     }
 
     tree_view$data <- calculate_angle(df)

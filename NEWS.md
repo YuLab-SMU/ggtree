@@ -1,3 +1,7 @@
+# ggtree 4.5.1.008
+
++ `rotate()` no longer leaves internal nodes without coordinates, so branches above a rotated clade stay connected; the node's parent y is computed from its children only, and pre-existing blank rows outside the clade are left untouched (2026-12-11, Fri)
+
 # ggtree 4.5.1.007
 
 + `rotate()` keeps the fan layout's `open.angle` scaling on tip labels after rotation, instead of resetting them to a full turn (2026-12-11, Fri, #499)
