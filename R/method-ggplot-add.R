@@ -115,6 +115,30 @@ rotate_plot_xy <- function(plot, angle = 0, flip = FALSE) {
                 df[[pair[2]]] <- p$y
             }
         }
+        ## geom_hilight keeps a rectangle as four bounds; turn the corners
+        ## and keep the axis-aligned box that contains them.
+        if (all(c("xmin", "xmax", "ymin", "ymax") %in% names(df))) {
+            xs <- list(df$xmin, df$xmin, df$xmax, df$xmax)
+            ys <- list(df$ymin, df$ymax, df$ymin, df$ymax)
+            tx <- ty <- vector("list", 4)
+            for (j in seq_along(tx)) {
+                p <- xy(xs[[j]], ys[[j]])
+                tx[[j]] <- p$x
+                ty[[j]] <- p$y
+            }
+            df$xmin <- do.call(pmin, tx)
+            df$xmax <- do.call(pmax, tx)
+            df$ymin <- do.call(pmin, ty)
+            df$ymax <- do.call(pmax, ty)
+        }
+        ## `branch` is the x of a branch midpoint drawn at the node y, so a
+        ## scalar rotation of it is wrong once the branch no longer lies
+        ## horizontally: recompute it from the turned parent/node below.
+        if (all(c("branch.x", "branch.y") %in% names(df))) {
+            p <- xy(df$branch.x, df$branch.y)
+            df$branch.x <- p$x
+            df$branch.y <- p$y
+        }
         if ("angle" %in% names(df)) {
             df$angle <- if (flip) 90 - df$angle else (df$angle + angle) %% 360
         }
@@ -138,13 +162,30 @@ rotate_plot_xy <- function(plot, angle = 0, flip = FALSE) {
     }
 
     plot$data <- turn(d)
+    ## `aes(x = branch)` labels sit on branch midpoints. The midpoint is the
+    ## average of the turned parent and node, not a rotation of the old `x`
+    ## value (the branch no longer lies horizontally after a turn).
+    if ("branch" %in% names(plot$data) && "parent" %in% names(plot$data)) {
+        pid <- match(plot$data$parent, plot$data$node)
+        plot$data$branch.x <- (plot$data$x + plot$data$x[pid])/2
+        plot$data$branch.y <- (plot$data$y + plot$data$y[pid])/2
+    }
     ## layers are ggproto environments: replace them instead of updating in
     ## place, otherwise the plot passed in would be modified as well.
     for (i in seq_along(plot$layers)) {
         old <- plot$layers[[i]]
         plot$layers[[i]] <- local({
             layer <- old
-            ggplot2::ggproto(NULL, layer, data = turn(layer$data))
+            mapping <- layer$mapping
+            x_name <- tryCatch(if (!is.null(mapping) && "x" %in% names(mapping))
+                                   rlang::as_name(mapping$x) else NULL,
+                               error = function(e) NULL)
+            if (identical(x_name, "branch") &&
+                all(c("branch.x", "branch.y") %in% names(plot$data))) {
+                mapping$x <- rlang::quo(branch.x)
+                mapping$y <- rlang::quo(branch.y)
+            }
+            ggplot2::ggproto(NULL, layer, data = turn(layer$data), mapping = mapping)
         })
     }
     plot$plot_env <- build_new_plot_env(plot$plot_env)

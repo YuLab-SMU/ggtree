@@ -1,3 +1,7 @@
+# ggtree 4.5.1.005
+
++ `layout_rotate()` and `layout_flip()` also rotate highlight rectangles and keep `aes(x = branch)` labels on the branch midpoints after the turn (2026-12-11, Fri, #528)
+
 # ggtree 4.5.1.004
 
 + new `layout_rotate()` and `layout_flip()` turn a tree and its annotations in Cartesian coordinates, keeping tip and clade label angles aligned with the branches; unlike `coord_flip()` they rotate text and work for unrooted layouts such as `daylight` and `equal_angle` (2026-12-11, Fri, #528)

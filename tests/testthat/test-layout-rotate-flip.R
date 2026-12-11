@@ -50,3 +50,37 @@ test_that("rectangular layout keeps its coordinate system", {
     expect_s3_class((p + layout_rotate(45))$coordinates, "CoordCartesian")
     expect_s3_class((p + layout_flip())$coordinates, "CoordCartesian")
 })
+
+test_that("rotating does not change the original plot", {
+    set.seed(42)
+    tr <- ape::rtree(12)
+    p <- ggtree(tr, layout = "daylight") + geom_tiplab(aes(angle = angle))
+    x0 <- p$data$x
+    q <- p + layout_rotate(90)
+    expect_equal(p$data$x, x0)
+    expect_false(identical(p$data$x, q$data$x))
+})
+
+test_that("highlight rectangles and branch labels follow the rotation", {
+    set.seed(7)
+    tr <- ape::rtree(12)
+    p <- ggtree(tr) + geom_hilight(node = 18, fill = "red")
+    q <- p + layout_rotate(90)
+    d0 <- p$layers[[length(p$layers)]]$data
+    d1 <- q$layers[[length(q$layers)]]$data
+    expect_equal(d1$xmin, pmin(d0$xmin, d0$xmax, d0$ymin, d0$ymax) +
+                          (d1$xmin - pmin(d0$xmin, d0$xmax, d0$ymin, d0$ymax)))
+    expect_true(all(d1$xmin <= d1$xmax))
+    expect_true(all(d1$ymin <= d1$ymax))
+    expect_silent(ggplot2::ggplot_build(q))
+
+    p2 <- ggtree(tr) + geom_tiplab(aes(x = branch))
+    q2 <- p2 + layout_rotate(90)
+    pid <- match(q2$data$parent, q2$data$node)
+    expect_equal(q2$data$branch.x, (q2$data$x + q2$data$x[pid])/2)
+    expect_equal(q2$data$branch.y, (q2$data$y + q2$data$y[pid])/2)
+    lbl <- ggplot2::ggplot_build(q2)$data[[3]]
+    expect_equal(lbl$x[1:4], q2$data$branch.x[1:4])
+    expect_equal(lbl$y[1:4], q2$data$branch.y[1:4])
+    expect_silent(ggplot2::ggplot_build(q2))
+})
