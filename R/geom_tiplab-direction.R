@@ -63,7 +63,13 @@ tiplab_set_angle <- function(data, panel_params, coord) {
     n <- nrow(data)
     x0 <- data$x_from
     y0 <- data$y_from
-    ok <- !is.na(x0) & !is.na(y0) & (x0 != data$x | y0 != data$y)
+    if (is.null(x0) || is.null(y0)) {
+        ok <- rep(FALSE, n)
+        x0 <- y0 <- rep(NA_real_, n)
+    } else {
+        ok <- !is.na(x0) & !is.na(y0) & !is.na(data$x) & !is.na(data$y) &
+              (x0 != data$x | y0 != data$y)
+    }
     ang <- rep(NA_real_, n)
     if (any(ok)) {
         ang[ok] <- panel_direction(coord, panel_params,

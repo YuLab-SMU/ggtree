@@ -116,3 +116,22 @@ test_that("coord_flip rotates the labels with the tree", {
     ## horizontal branches become vertical under coord_flip
     expect_true(all(abs((out$angle %% 180) - 90) < 1e-6))
 })
+
+test_that("fixture fallbacks: no x_from, NA coords and zero-length branches", {
+    co <- ggtree:::coord_spiral(turns = 2, pitch = 1, ymin = 0, yr = 10,
+                                rmin = 0, rmax = 5)
+    d <- data.frame(x = c(1, 2), y = c(1, 5), hjust = 0)
+    o <- ggtree:::tiplab_set_angle(d, NULL, co)
+    expect_true(all(is.finite(o$angle)))
+    o0 <- ggtree:::tiplab_set_angle(d, NULL, co)
+    expect_equal(o$angle, o0$angle)
+    ## a zero-length branch falls back to the x direction as well
+    d$x_from <- d$x; d$y_from <- d$y
+    o2 <- ggtree:::tiplab_set_angle(d, NULL, co)
+    expect_equal(o2$angle, o$angle)
+    ## missing coordinates do not blow up
+    d2 <- data.frame(x = c(1, NA), y = c(1, 3), hjust = 0,
+                     x_from = c(NA, 1), y_from = c(NA, 2))
+    o3 <- ggtree:::tiplab_set_angle(d2, NULL, co)
+    expect_true(is.finite(o3$angle[1]))
+})

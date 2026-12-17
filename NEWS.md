@@ -1,3 +1,7 @@
+# ggtree 4.5.1.011
+
++ `geom_tiplab()` guards the draw-time label angle against missing coordinates and zero-length branches (2026-12-17, Thu)
+
 # ggtree 4.5.1.010
 
 + `geom_tiplab()` now derives the label angle at draw time from the branch that reaches each tip, for every layout (rectangular, circular, fan, spiral, radial, dendrogram, unrooted); labels on the left half are flipped in the same geom. The cached `angle` column is no longer read, `geom_tiplab2()` is a deprecated alias of `geom_tiplab()`, `geom_tiplab3()` is removed, and the dendrogram special case is gone (2026-12-17, Thu)
