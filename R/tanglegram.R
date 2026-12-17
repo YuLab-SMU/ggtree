@@ -652,7 +652,9 @@ fortify.tanglegram <- function(model,
 
     res <- rbind(left_plot_df, right_plot_df)
     res <- calculate_branch_mid(res, layout = "rectangular")
-    res <- calculate_angle(res)
+    if ("angle" %in% names(res)) {
+        res <- calculate_angle(res)
+    }
     ## rbind() keeps each part's class, so `res` is already a tbl_tree here.
     ## Adding the class unconditionally stacked it twice
     ## (c("tbl_tree", "tbl_tree", "tbl_df", ...)), which breaks any exact

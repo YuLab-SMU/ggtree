@@ -120,7 +120,9 @@ is.viewClade <- function(tree_view) {
     df <- calculate_branch_mid(df, layout = get_layout(tree_view))
 
     ii <- which(!is.na(df$x))
-    df$angle[ii] <- calculate_angle(df[ii, ])$angle
+    if ("angle" %in% names(df)) {
+        df$angle[ii] <- calculate_angle(df[ii, ])$angle
+    }
     df
 }
 
@@ -372,17 +374,21 @@ rotate <- function(tree_view=NULL, node) {
         df[df$node == pnode, "y"] <- mean(df$y[df$parent == pnode & df$node != pnode])
     }
 
-    tree_view$data <- calculate_angle(df)
-    ## fan angles are scaled to the open angle, not the full turn that
-    ## calculate_angle() assumes; recompute them for the new tip order (#499).
-    if (identical(get_layout(tree_view), "fan")) {
-        open.angle <- get0("open.angle", envir = tree_view$plot_env)
-        if (!is.null(open.angle) && open.angle > 0) {
-            n <- nrow(df)
-            nn <- n * (1 + open.angle/(360 - open.angle))
-            idx <- match(seq_len(n), order(df$y))
-            tree_view$data$angle <- (360/(2 + nn) * (seq_len(n) + 1))[idx]
+    if ("angle" %in% names(df)) {
+        tree_view$data <- calculate_angle(df)
+        ## fan angles are scaled to the open angle, not the full turn that
+        ## calculate_angle() assumes; recompute them for the new tip order (#499).
+        if (identical(get_layout(tree_view), "fan")) {
+            open.angle <- get0("open.angle", envir = tree_view$plot_env)
+            if (!is.null(open.angle) && open.angle > 0) {
+                n <- nrow(df)
+                nn <- n * (1 + open.angle/(360 - open.angle))
+                idx <- match(seq_len(n), order(df$y))
+                tree_view$data$angle <- (360/(2 + nn) * (seq_len(n) + 1))[idx]
+            }
         }
+    } else {
+        tree_view$data <- df
     }
 
     if (is.viewClade(tree_view)) {
@@ -467,7 +473,9 @@ flip <- function(tree_view=NULL, node1, node2) {
     currentNode <- currentNode[!currentNode %in% anc]
 
     tree_view$data <- re_assign_ycoord_df(df, currentNode)
-    tree_view$data <- calculate_angle(tree_view$data)
+    if ("angle" %in% names(tree_view$data)) {
+        tree_view$data <- calculate_angle(tree_view$data)
+    }
     tree_view
 }
 
@@ -537,7 +545,10 @@ scaleClade <- function(tree_view=NULL, node, scale=1, vertical_only=TRUE) {
     ## re-calculate branch mid position
     df <- calculate_branch_mid(df, layout=get_layout(tree_view))
 
-    tree_view$data <- calculate_angle(df)
+    if ("angle" %in% names(df)) {
+        df <- calculate_angle(df)
+    }
+    tree_view$data <- df
 
 
     if (is.viewClade(tree_view)) {

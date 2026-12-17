@@ -14,11 +14,14 @@
 ##' @author Guangchuang Yu
 rotate_tree <- function(treeview, angle) {
     treeview <- treeview + coord_polar(theta='y', start=(angle-90)/180*pi, -1)
-    treeview$data$angle <- treeview$data$angle + angle
+    if ("angle" %in% names(treeview$data)) {
+        treeview$data$angle <- treeview$data$angle + angle
+    }
     for (i in seq_along(treeview$layers)) {
         layer <- treeview$layers[[i]]
         data <- layer$data
-        if (is.data.frame(data) && ".ggtree_horizontal" %in% names(data)) {
+        if (is.data.frame(data) &&
+            all(c(".ggtree_horizontal", ".ggtree_auto_angle", "angle") %in% names(data))) {
             auto <- !is.na(data$.ggtree_auto_angle)
             data$.ggtree_auto_angle[auto] <- (data$.ggtree_auto_angle[auto] + angle) %% 360
             data$angle[auto] <- mapply(adjust_cladelabel_angle,
@@ -56,12 +59,14 @@ open_tree <- function(treeview, angle) {
     p <- p + scale_y_continuous(limits = c(0,
                                            max(c(ymax * (1+angle/(360-angle)), ymax+1))
                                            ))
-    N <- nrow(p$data)
-    idx <- match(1:N, order(p$data$y))
-    NN <- N *(1+angle/(360-angle))
-    angle <- 360/(2+NN) * (1:N+1)
-    angle <- angle[idx]
-    p$data$angle <- angle
+    if ("angle" %in% names(p$data)) {
+        N <- nrow(p$data)
+        idx <- match(1:N, order(p$data$y))
+        NN <- N *(1+angle/(360-angle))
+        angle <- 360/(2+NN) * (1:N+1)
+        angle <- angle[idx]
+        p$data$angle <- angle
+    }
     p$plot_env <- build_new_plot_env(p$plot_env)
     assign("layout", "fan", envir = p$plot_env)
     return(p)
@@ -184,4 +189,3 @@ layout_rotate <- function(angle = 90) {
 layout_flip <- function() {
     layout_ggtree("flip")
 }
-

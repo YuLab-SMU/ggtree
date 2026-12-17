@@ -184,12 +184,14 @@ ggtree <- function(tr,
         p <- spiralize(p, turns = turns, pitch = pitch)
     } else if (layout %in% c("daylight", "equal_angle", "ape", "tree_and_leaf")) {
         p <- p + ggplot2::coord_fixed()
-        d <- p$data
-        pn <- d[d$parent, ]
-        dy <- pn$y - d$y
-        dx <- pn$x - d$x
-        angle <- atan2(dy, dx) * 180 / pi + 180
-        p$data$angle <- angle
+        if ("angle" %in% names(p$data)) {
+            d <- p$data
+            pn <- d[d$parent, ]
+            dy <- pn$y - d$y
+            dx <- pn$x - d$x
+            angle <- atan2(dy, dx) * 180 / pi + 180
+            p$data$angle <- angle
+        }
     } else if (yscale == "none") {
         p <- p +
             scale_y_continuous(expand = expansion(0, 0.6))
@@ -286,4 +288,3 @@ ggtree_references <- function() {
     }
     return(dd)
 }
-

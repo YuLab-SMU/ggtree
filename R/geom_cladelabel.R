@@ -299,9 +299,11 @@ get_cladelabel_position_ <- function(data, node, angle = "auto", extend = 0, hor
     if (missing(angle))
         return(d)
     d$.ggtree_auto_angle <- NA_real_
-    if (angle == "auto") {
-        d$.ggtree_auto_angle <- mean(range(sp.df$angle, na.rm=TRUE), na.rm=TRUE) %% 360
-        d$angle <- adjust_cladelabel_angle(angle=d$.ggtree_auto_angle, horizontal=horizontal)
+    if (is.character(angle) && length(angle) == 1L && angle == "auto") {
+        ## the marker only says the angle is auto; the angle itself is
+        ## derived from the geometry at draw time (cladelabel_geom())
+        d$.ggtree_auto_angle <- 0
+        d$angle <- 0
     } else {
         d$angle <- angle
     }
@@ -325,6 +327,5 @@ adjust_cladelabel_angle <- function(angle, horizontal) {
 
     return(angle)
 }
-
 
 

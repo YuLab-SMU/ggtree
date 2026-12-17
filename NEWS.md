@@ -1,3 +1,7 @@
+# ggtree 4.5.1.013
+
++ ggtree no longer requires the cached `angle` column: all label and geometry angles are derived from the coordinates at draw time, and `rotate_tree()`, `open_tree()`, `layout_rotate()`/`layout_flip()`, `collapse()`/`expand()`/`rotate()`/`scaleClade()`, `spiralize()`, tanglegram and clade/strip auto labels work when the column is absent; the column returned by treelayout is still maintained when present for backward compatibility (2026-12-17, Thu)
+
 # ggtree 4.5.1.012
 
 + `geom_cladelab()`, `geom_striplab()` and `geom_strip()` with `angle = "auto"` now derive the label angle from the geometry at draw time, like `geom_tiplab()`; labels on the left half are flipped in the geom, and the cached `angle` column is no longer needed (2026-12-17, Thu)
@@ -642,4 +646,3 @@
 + update vignette (2017-12-21, Thu)
     - remove ggtreeUtilities.Rmd
     - merge treeAnnotation and advanceTreeAnnotation
-

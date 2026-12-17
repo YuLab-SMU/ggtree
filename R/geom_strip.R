@@ -206,23 +206,6 @@ geom_striplab <- function(
 
 
 
-## Resolve `angle = "auto"` for `geom_strip()` / `geom_striplab()`.
-##
-## Shared by `get_striplab_position_()` and `ggplot_add.striplabel()` so that
-## both resolve "auto" the same way. The result must be numeric: the literal
-## string "auto" used to be handed straight to `geom_text()`, where grid
-## coerced it to NA and aborted with "invalid 'rot' value". #629
-striplab_auto_angle <- function(data, taxa1, taxa2, horizontal = TRUE) {
-    node1 <- taxa2node(data, taxa1)
-    node2 <- taxa2node(data, taxa2)
-    anglerange <- with(data, c(angle[node == node1], angle[node == node2]))
-    if (length(anglerange) == 0L || !all(is.finite(anglerange))) {
-        ## no usable angle column (e.g. a plain rectangular layout): stay upright
-        return(0)
-    }
-    adjust_cladelabel_angle(angle = mean(anglerange), horizontal = horizontal)
-}
-
 get_striplab_position <- function(data, taxa1, taxa2, offset, angle="auto",
                                   align = TRUE, extend = 0, adjustRatio = 1.02,
                                   horizontal = TRUE){
@@ -255,8 +238,10 @@ get_striplab_position_ <- function(data, taxa1, taxa2, angle, extend = 0, horizo
         return(d)
     d$.ggtree_auto_angle <- NA_real_
     if (is.character(angle) && length(angle) == 1L && angle == "auto") {
-        d$angle <- striplab_auto_angle(data, taxa1, taxa2, horizontal = horizontal)
-        d$.ggtree_auto_angle <- d$angle
+        ## the marker only says the angle is auto; the angle itself is
+        ## derived from the geometry at draw time (cladelabel_geom())
+        d$.ggtree_auto_angle <- 0
+        d$angle <- 0
     } else {
         d$angle <- angle
     }
@@ -308,4 +293,3 @@ taxa2node <- function(data, taxa) {
 
     .nodeid.tbl_tree(data, taxa)
 }
-

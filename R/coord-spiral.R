@@ -132,14 +132,15 @@ CoordSpiral <- ggproto("CoordSpiral", ggplot2::CoordPolar,
 ## ggtree stores the polar angle of a node in the `angle` column.  Built-in
 ## label layers (geom_tiplab(), geom_cladelab(), geom_strip()) now derive their
 ## angle from the geometry at draw time, so they follow the spiral without
-## help.  The column is still rewritten here so that user layers that map
-## `angle` explicitly (e.g. `aes(angle = angle)`) keep matching the drawing.
+## help.  The column is still rewritten here when it is present so that user
+## layers that map `angle` explicitly (e.g. `aes(angle = angle)`) keep
+## matching the drawing.
 reangle_plot <- function(p, ymin, yr, turns, start = -pi/2, direction = 1) {
     fix <- function(d) {
         if (!is.data.frame(d) || !"y" %in% names(d))
             return(d)
         if (!"angle" %in% names(d))
-            d$angle <- 360 * (d$y - ymin + 1) / (yr + 1)
+            return(d)
         d$angle <- reangle(d$angle, d$y, ymin, yr, turns,
                            start = start, direction = direction)
         d
