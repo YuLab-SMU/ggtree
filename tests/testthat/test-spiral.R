@@ -1,29 +1,3 @@
-test_that("coord_spiral() winds past one turn", {
-    co <- coord_spiral(turns = 2, pitch = 1, ymin = 0, yr = 10,
-                       rmin = 0, rmax = 5, start = 0)
-    tr <- co$transform(data.frame(x = c(5, 5, 5), y = c(0, 5, 10)), NULL)
-
-    expect_equal(tr$theta, c(0, 2 * pi, 4 * pi))
-    ## r = (R + pitch*turns*t) / (1 + pitch*turns), scaled to 0..0.4
-    expect_equal(tr$r, 0.4 * (1 + c(0, 1, 2)) / 3)
-    ## two revolutions later the point is back on the same ray, further out
-    expect_equal(tr$x[3], 0.5)
-    expect_gt(tr$y[3], 0.5)
-})
-
-test_that("pitch = 0 gives a circle and direction = -1 only flips the winding", {
-    ccw <- coord_spiral(turns = 1, pitch = 0, ymin = 0, yr = 10,
-                        rmin = 0, rmax = 5, start = 0)
-    tr <- ccw$transform(data.frame(x = c(5, 5), y = c(1, 9)), NULL)
-    expect_equal(tr$r[1], tr$r[2])
-
-    cw <- coord_spiral(turns = 2, pitch = 1, ymin = 0, yr = 10,
-                       rmin = 0, rmax = 5, start = 0, direction = -1)
-    tr2 <- cw$transform(data.frame(x = c(5, 5), y = c(0, 5)), NULL)
-    expect_equal(tr2$theta, c(0, -2 * pi))
-    expect_gt(tr2$r[2], tr2$r[1])
-})
-
 test_that("label angles are moved onto the spiral and keep their offset", {
     ## a radial label carries theta_old and must end up at theta_new:
     ##   theta_old = 360*(y-ymin+1)/(yr+1)   (treelayout::calculate_angle)
@@ -60,6 +34,9 @@ test_that("spiralize() and layout_spiral() agree", {
     expect_s3_class(p1$coordinates, "CoordSpiral")
     expect_equal(p1$coordinates$turns, p2$coordinates$turns)
     expect_equal(p1$coordinates$pitch, p2$coordinates$pitch)
+    expect_equal(p1$coordinates$theta, "y")
+    expect_equal(p1$coordinates$theta.range, range(p$data$y))
+    expect_equal(p1$coordinates$r.range, range(p$data$x))
     expect_equal(p1$data$angle, p2$data$angle)
     ## the coordinates are not touched: the winding happens while drawing
     expect_identical(p1$data$x, p$data$x)
@@ -96,9 +73,6 @@ test_that("straight-edge geoms are subdivided so they follow the spiral", {
     pp <- b$layout$panel_params[[1]]
     co <- ps$coordinates
 
-    expect_equal(pp$x.range, c(0, 1))
-    expect_equal(pp$y.range, c(0, 1))
-
     ## a highlight band spans several tips: its outline must be subdivided
     hi <- which(vapply(ps$layers, function(l) is.data.frame(l$data) &&
                        all(c("xmin", "xmax", "ymin", "ymax") %in% names(l$data)),
@@ -126,11 +100,8 @@ test_that("spiral output can be switched back to another layout", {
 test_that("bad arguments are rejected", {
     tr <- ape::rtree(10)
     p <- ggtree(tr)
-    expect_error(coord_spiral(turns = 0), "turns")
-    expect_error(coord_spiral(turns = -1), "turns")
-    expect_error(coord_spiral(pitch = -1), "pitch")
-    expect_error(coord_spiral(yr = 0), "yr")
     expect_error(spiralize(p, turns = 0), "turns")
+    expect_error(spiralize(p, pitch = -1), "pitch")
     ps <- spiralize(p, turns = 2)
     expect_error(spiralize(ps, turns = 2), "already")
 })

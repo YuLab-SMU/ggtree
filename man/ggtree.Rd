@@ -22,6 +22,7 @@ ggtree(
   hang = 0.1,
   turns = 3,
   pitch = 1.15,
+  crown.ratio = 0.3,
   ...
 )
 }
@@ -65,11 +66,14 @@ below the rest of the plot. A negative value will cause the labels to hang down 
 parameter only work with the 'dendrogram' layout for 'hclust' like class, default is 0.1.}
 
 \item{turns}{number of revolutions, only used when \code{layout = "spiral"}, see
-\code{\link[=coord_spiral]{coord_spiral()}}}
+\code{\link[ggfun:coord_spiral]{ggfun::coord_spiral()}}}
 
 \item{pitch}{radial distance gained per revolution in units of the tree
 height, only used when \code{layout = "spiral"}; 1 puts one tree height between
 two whorls}
+
+\item{crown.ratio}{radius of the semicircular crown as a fraction of the
+layout height, only used when \code{layout = "crown"}, see \code{\link[=coord_crown]{coord_crown()}}}
 
 \item{...}{additional parameter
 

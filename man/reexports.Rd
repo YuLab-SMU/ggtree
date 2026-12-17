@@ -35,6 +35,7 @@
 \alias{unit}
 \alias{plot_list}
 \alias{identify}
+\alias{coord_spiral}
 \title{Objects exported from other packages}
 \examples{
 nwk <- system.file("extdata", "sample.nwk", package="treeio")
@@ -58,7 +59,7 @@ below to see their documentation.
 
   \item{dplyr}{\code{\link[dplyr:collapse]{collapse()}}}
 
-  \item{ggfun}{\code{\link[ggfun:\%<+\%]{\%<+\%}}, \code{\link[ggfun:identify]{identify}}, \code{\link[ggfun:td_filter]{td_filter()}}, \code{\link[ggfun:td_mutate]{td_mutate()}}, \code{\link[ggfun:td_unnest]{td_unnest()}}}
+  \item{ggfun}{\code{\link[ggfun:\%<+\%]{\%<+\%}}, \code{\link[ggfun:coord_spiral]{coord_spiral()}}, \code{\link[ggfun:identify]{identify}}, \code{\link[ggfun:td_filter]{td_filter()}}, \code{\link[ggfun:td_mutate]{td_mutate()}}, \code{\link[ggfun:td_unnest]{td_unnest()}}}
 
   \item{ggplot2}{\code{\link[ggplot2:aes]{aes()}}, \code{\link[ggplot2:fortify]{fortify()}}, \code{\link[ggplot2:geom_label]{geom_label()}}, \code{\link[ggplot2:geom_point]{geom_point()}}, \code{\link[ggplot2:geom_text]{geom_text()}}, \code{\link[ggplot2:ggplot]{ggplot()}}, \code{\link[ggplot2:ggsave]{ggsave()}}, \code{\link[ggplot2:guide_legend]{guide_legend()}}, \code{\link[ggplot2:margin]{margin()}}, \code{\link[ggplot2:scale_color_manual]{scale_color_manual()}}, \code{\link[ggplot2:scale_colour_manual]{scale_colour_manual()}}, \code{\link[ggplot2:scale_fill_manual]{scale_fill_manual()}}, \code{\link[ggplot2:scale_x_continuous]{scale_x_continuous()}}, \code{\link[ggplot2:theme]{theme()}}, \code{\link[ggplot2:xlim]{xlim()}}}
 

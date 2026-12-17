@@ -20,7 +20,7 @@ test_that("geom_tiplab follows the branch in every layout", {
     tr <- ape::rcoal(20)
     for (lay in c("rectangular", "circular", "fan", "spiral", "radial",
                   "dendrogram", "equal_angle", "daylight",
-                  "inward_circular")) {
+                  "inward_circular", "crown")) {
         p <- suppressWarnings(ggtree(tr, layout = lay) +
                               geom_tiplab(hjust = 0.2))
         L <- label_layer_data(p)
@@ -118,8 +118,8 @@ test_that("coord_flip rotates the labels with the tree", {
 })
 
 test_that("fixture fallbacks: no x_from, NA coords and zero-length branches", {
-    co <- ggtree:::coord_spiral(turns = 2, pitch = 1, ymin = 0, yr = 10,
-                                rmin = 0, rmax = 5)
+    co <- coord_spiral(theta = "y", turns = 2, pitch = 1,
+                       theta.range = c(0, 10), r.range = c(0, 5))
     d <- data.frame(x = c(1, 2), y = c(1, 5), hjust = 0)
     o <- ggtree:::tiplab_set_angle(d, NULL, co)
     expect_true(all(is.finite(o$angle)))

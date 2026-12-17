@@ -136,3 +136,7 @@ aplot::plot_list
 ##' @importFrom ggfun identify
 ##' @export
 ggfun::identify
+
+##' @importFrom ggfun coord_spiral
+##' @export
+ggfun::coord_spiral

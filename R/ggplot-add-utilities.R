@@ -449,7 +449,8 @@ build_text_layer <- function(data, object, params, layout){
     ## worked out at draw time (see cladelabel_geom())
     circular_like <- layout %in% c("circular", "radial", "daylight", "fan",
                                    "unrooted", "ape", "inward_circular",
-                                   "equal_angle", "tree_and_leaf", "spiral")
+                                   "equal_angle", "tree_and_leaf", "spiral",
+                                   "crown")
     horizontal <- object$params$horizontal
     flip <- circular_like && (is.null(horizontal) || isTRUE(horizontal))
     label_layer <- switch(object$geom,
@@ -473,4 +474,3 @@ build_text_layer <- function(data, object, params, layout){
     }
     return(text_obj)
 }
-

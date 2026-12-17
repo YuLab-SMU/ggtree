@@ -30,11 +30,11 @@ layout_elbow <- function(plot) {
         layout <- tryCatch(get_layout(plot), error = function(e) NULL)
         return(!is.character(layout) ||
                layout %in% c("rectangular", "dendrogram", "fan", "circular",
-                             "inward_circular", "tidy", "spiral"))
+                             "inward_circular", "tidy", "spiral", "crown"))
     }
     if (!is.character(plot) || length(plot) != 1L) return(TRUE)
     plot %in% c("rectangular", "dendrogram", "fan", "circular",
-                "inward_circular", "tidy", "spiral")
+                "inward_circular", "tidy", "spiral", "crown")
 }
 
 ## screen direction (degrees, [0, 360)) of the vector from (x0, y0) to (x1, y1)

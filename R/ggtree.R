@@ -24,10 +24,12 @@
 ##' below the rest of the plot. A negative value will cause the labels to hang down from 0. This
 ##' parameter only work with the 'dendrogram' layout for 'hclust' like class, default is 0.1.
 ##' @param turns number of revolutions, only used when `layout = "spiral"`, see
-##' [coord_spiral()]
+##' [ggfun::coord_spiral()]
 ##' @param pitch radial distance gained per revolution in units of the tree
 ##' height, only used when `layout = "spiral"`; 1 puts one tree height between
 ##' two whorls
+##' @param crown.ratio radius of the semicircular crown as a fraction of the
+##' layout height, only used when `layout = "crown"`, see [coord_crown()]
 ##' @return tree
 ##' @importFrom ggplot2 ggplot
 ##' @importFrom ggplot2 xlab
@@ -73,6 +75,7 @@ ggtree <- function(tr,
                    hang = .1,
                    turns = 3,
                    pitch = 1.15,
+                   crown.ratio = 0.3,
                    ...) {
 
     # "spiral" is not a layout of its own: the coordinates are the rectangular
@@ -81,6 +84,11 @@ ggtree <- function(tr,
     spiral_layout <- is.character(layout) && length(layout) == 1 &&
                      identical(layout, "spiral")
     if (spiral_layout) {
+        layout <- "rectangular"
+    }
+    crown_layout <- is.character(layout) && length(layout) == 1 &&
+                    identical(layout, "crown")
+    if (crown_layout) {
         layout <- "rectangular"
     }
 
@@ -182,6 +190,8 @@ ggtree <- function(tr,
         p <- p + layout_dendrogram()
     } else if (spiral_layout) {
         p <- spiralize(p, turns = turns, pitch = pitch)
+    } else if (crown_layout) {
+        p <- crownize(p, crown.ratio = crown.ratio)
     } else if (layout %in% c("daylight", "equal_angle", "ape", "tree_and_leaf")) {
         p <- p + ggplot2::coord_fixed()
         if ("angle" %in% names(p$data)) {

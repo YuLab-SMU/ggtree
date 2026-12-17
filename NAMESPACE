@@ -29,6 +29,7 @@ S3method(ggplot_add,facet_xlim)
 S3method(ggplot_add,geom_range)
 S3method(ggplot_add,ggexpand)
 S3method(ggplot_add,hilight)
+S3method(ggplot_add,layout_crown)
 S3method(ggplot_add,layout_ggtree)
 S3method(ggplot_add,layout_spiral)
 S3method(ggplot_add,range_xaxis)
@@ -70,7 +71,9 @@ export(as_tanglegram.cophylo)
 export(as_tanglegram.default)
 export(as_tanglegram.tanglegram)
 export(collapse)
+export(coord_crown)
 export(coord_spiral)
+export(crownize)
 export(expand)
 export(facet_data)
 export(facet_labeller)
@@ -137,6 +140,7 @@ export(identify)
 export(inset)
 export(label_pad)
 export(layout_circular)
+export(layout_crown)
 export(layout_dendrogram)
 export(layout_fan)
 export(layout_flip)
@@ -206,6 +210,7 @@ importFrom(dplyr,
 )
 importFrom(ggfun,
   "%<+%",
+  coord_spiral,
   get_aes_var,
   identify,
   td_filter,
