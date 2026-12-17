@@ -1,67 +1,3 @@
-# ggtree 4.5.1.013
-
-+ ggtree no longer requires the cached `angle` column: all label and geometry angles are derived from the coordinates at draw time, and `rotate_tree()`, `open_tree()`, `layout_rotate()`/`layout_flip()`, `collapse()`/`expand()`/`rotate()`/`scaleClade()`, `spiralize()`, tanglegram and clade/strip auto labels work when the column is absent; the column returned by treelayout is still maintained when present for backward compatibility (2026-12-17, Thu)
-
-# ggtree 4.5.1.012
-
-+ `geom_cladelab()`, `geom_striplab()` and `geom_strip()` with `angle = "auto"` now derive the label angle from the geometry at draw time, like `geom_tiplab()`; labels on the left half are flipped in the geom, and the cached `angle` column is no longer needed (2026-12-17, Thu)
-
-# ggtree 4.5.1.011
-
-+ `geom_tiplab()` guards the draw-time label angle against missing coordinates and zero-length branches (2026-12-17, Thu)
-
-# ggtree 4.5.1.010
-
-+ `geom_tiplab()` now derives the label angle at draw time from the branch that reaches each tip, for every layout (rectangular, circular, fan, spiral, radial, dendrogram, unrooted); labels on the left half are flipped in the same geom. The cached `angle` column is no longer read, `geom_tiplab2()` is a deprecated alias of `geom_tiplab()`, `geom_tiplab3()` is removed, and the dendrogram special case is gone (2026-12-17, Thu)
-
-# ggtree 4.5.1.009
-
-+ new `layout = "spiral"` (also `spiralize()` and `layout_spiral()`) draws a tree on a multi-revolution Archimedean spiral; `coord_spiral()` keeps winding past one turn and reports a `distance()`, so ggplot2 subdivides branches, `geom_hilight()` bands, `geom_cladelab()` bars, `geom_strip()` bars and `geom_taxalink()` links into short pieces that follow the curve (2026-12-17, Thu)
-+ new `geom_tiplab3()` for trees on a spiral: label angles are derived from the spiral itself at draw time and flipped on the left half, so they stay aligned for any number of turns; `geom_tiplab()` picks it up automatically when `layout = "spiral"` (2026-12-17, Thu)
-
-# ggtree 4.5.1.008
-
-+ `rotate()` no longer leaves internal nodes without coordinates, so branches above a rotated clade stay connected; the node's parent y is computed from its children only, and pre-existing blank rows outside the clade are left untouched (2026-12-11, Fri)
-
-# ggtree 4.5.1.007
-
-+ `rotate()` keeps the fan layout's `open.angle` scaling on tip labels after rotation, instead of resetting them to a full turn (2026-12-11, Fri, #499)
-
-# ggtree 4.5.1.006
-
-+ `rotate()` now rejects tip nodes with a clear message instead of producing `NaN` coordinates and dropping the branch (#373), and re-applies `viewClade()` so a zoomed view follows the rotated clade (#652)
-
-# ggtree 4.5.1.005
-
-+ `layout_rotate()` and `layout_flip()` also rotate highlight rectangles and keep `aes(x = branch)` labels on the branch midpoints after the turn (2026-12-11, Fri, #528)
-
-# ggtree 4.5.1.004
-
-+ new `layout_rotate()` and `layout_flip()` turn a tree and its annotations in Cartesian coordinates, keeping tip and clade label angles aligned with the branches; unlike `coord_flip()` they rotate text and work for unrooted layouts such as `daylight` and `equal_angle` (2026-12-11, Fri, #528)
-
-# ggtree 4.5.1.003
-
-+ `layout_dendrogram()` keeps calendar-year labels on the reversed axis of a time-scaled tree (`mrsd`), whether the x coordinates are decimal years or `Date`; plain distances and `hclust` input are unchanged (2026-12-11, Fri, #584)
-
-# ggtree 4.5.1.002
-
-+ `facet_plot()` (via `%+>%`) uses the supplied data for columns that also exist in the tree data, so a facet variable sharing its name with an annotation column keeps the values you passed in (2026-12-05, Sat, #575)
-+ `geom_inset()` draws insets on circular, fan, and radial trees through `ggpp::geom_plot()` in transformed coordinates, where `width` and `height` are fractions of the panel size (2026-12-04, Fri, #599)
-+ `geom_hilight()` with `gradient.direction` orients the gradient along the transformed axis, so highlights keep running root-to-tip under `coord_flip()`, and draws each rectangle from its transformed bounds (2026-12-02, Wed, #628)
-+ `groupOTU()` stops with a clear message when none of the labels in a group match the tree labels, instead of failing later with a cryptic error (2026-12-05, Sat, #307)
-+ document installation from Bioconductor in the README (2026-12-04, Fri, #650)
-+ `geom_tiplab()` documents how to make room for long tip labels with `ggplot2::xlim()`, including the `branch.length = "none"` case where x is a layout coordinate rather than a branch length (2026-12-02, Wed, #535)
-
-# ggtree 4.5.1
-
-+ `ggtree()` records the branch.length convention of the input tree as `bl_scale` in `@meta` (mirrored as `attr(p$data, "bl_scale")`): hclust-like objects use full height differences, phylo/treedata use ape-style edge lengths, so `treeio::as.phylo()` can translate back to hclust heights (2026-12-01, Tue)
-
-# ggtree 4.4.0
-
-+ Bioconductor RELEASE_3_24 (2026-11-25, Wed)
-
-
-
 <!--
 
 # TODO LIST
@@ -80,6 +16,34 @@
   - maybe we can define another object (inherited from treedata?) and provide converter for `phyloseq`
 
 -->
+
+# ggtree 4.5.2
+
++ ggtree no longer requires the cached `angle` column: all label and geometry angles are derived from the coordinates at draw time, and `rotate_tree()`, `open_tree()`, `layout_rotate()`/`layout_flip()`, `collapse()`/`expand()`/`rotate()`/`scaleClade()`, `spiralize()`, tanglegram and clade/strip auto labels work when the column is absent; the column returned by treelayout is still maintained when present for backward compatibility (2026-12-17, Thu)
++ `geom_cladelab()`, `geom_striplab()` and `geom_strip()` with `angle = "auto"` now derive the label angle from the geometry at draw time, like `geom_tiplab()`; labels on the left half are flipped in the geom, and the cached `angle` column is no longer needed (2026-12-17, Thu)
++ `geom_tiplab()` guards the draw-time label angle against missing coordinates and zero-length branches (2026-12-17, Thu)
++ `geom_tiplab()` now derives the label angle at draw time from the branch that reaches each tip, for every layout (rectangular, circular, fan, spiral, radial, dendrogram, unrooted); labels on the left half are flipped in the same geom. The cached `angle` column is no longer read, `geom_tiplab2()` is a deprecated alias of `geom_tiplab()`, and the dendrogram special case is gone (2026-12-17, Thu)
++ new `layout = "spiral"` (also `spiralize()` and `layout_spiral()`) draws a tree on a multi-revolution Archimedean spiral; `coord_spiral()` keeps winding past one turn and reports a `distance()`, so ggplot2 subdivides branches, `geom_hilight()` bands, `geom_cladelab()` bars, `geom_strip()` bars and `geom_taxalink()` links into short pieces that follow the curve (2026-12-17, Thu)
++ `rotate()` no longer leaves internal nodes without coordinates, so branches above a rotated clade stay connected; the node's parent y is computed from its children only, and pre-existing blank rows outside the clade are left untouched (2026-12-11, Fri)
++ `rotate()` keeps the fan layout's `open.angle` scaling on tip labels after rotation, instead of resetting them to a full turn (2026-12-11, Fri, #499)
++ `rotate()` now rejects tip nodes with a clear message instead of producing `NaN` coordinates and dropping the branch (#373), and re-applies `viewClade()` so a zoomed view follows the rotated clade (#652)
++ `layout_rotate()` and `layout_flip()` also rotate highlight rectangles and keep `aes(x = branch)` labels on the branch midpoints after the turn (2026-12-11, Fri, #528)
++ new `layout_rotate()` and `layout_flip()` turn a tree and its annotations in Cartesian coordinates, keeping tip and clade label angles aligned with the branches; unlike `coord_flip()` they rotate text and work for unrooted layouts such as `daylight` and `equal_angle` (2026-12-11, Fri, #528)
++ `layout_dendrogram()` keeps calendar-year labels on the reversed axis of a time-scaled tree (`mrsd`), whether the x coordinates are decimal years or `Date`; plain distances and `hclust` input are unchanged (2026-12-11, Fri, #584)
++ `facet_plot()` (via `%+>%`) uses the supplied data for columns that also exist in the tree data, so a facet variable sharing its name with an annotation column keeps the values you passed in (2026-12-05, Sat, #575)
++ `geom_inset()` draws insets on circular, fan, and radial trees through `ggpp::geom_plot()` in transformed coordinates, where `width` and `height` are fractions of the panel size (2026-12-04, Fri, #599)
++ `geom_hilight()` with `gradient.direction` orients the gradient along the transformed axis, so highlights keep running root-to-tip under `coord_flip()`, and draws each rectangle from its transformed bounds (2026-12-02, Wed, #628)
++ `groupOTU()` stops with a clear message when none of the labels in a group match the tree labels, instead of failing later with a cryptic error (2026-12-05, Sat, #307)
++ document installation from Bioconductor in the README (2026-12-04, Fri, #650)
++ `geom_tiplab()` documents how to make room for long tip labels with `ggplot2::xlim()`, including the `branch.length = "none"` case where x is a layout coordinate rather than a branch length (2026-12-02, Wed, #535)
+
+# ggtree 4.5.1
+
++ `ggtree()` records the branch.length convention of the input tree as `bl_scale` in `@meta` (mirrored as `attr(p$data, "bl_scale")`): hclust-like objects use full height differences, phylo/treedata use ape-style edge lengths, so `treeio::as.phylo()` can translate back to hclust heights (2026-12-01, Tue)
+
+# ggtree 4.4.0
+
++ Bioconductor RELEASE_3_24 (2026-11-25, Wed)
 
 # ggtree 4.3.2
 
