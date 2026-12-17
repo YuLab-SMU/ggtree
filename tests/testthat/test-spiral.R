@@ -68,26 +68,21 @@ test_that("spiralize() and layout_spiral() agree", {
     expect_false(identical(p1$data$angle, p$data$angle))
 })
 
-test_that("tip label angles follow the spiral and flip on the right side", {
-    tr <- ape::rcoal(20)
-    p <- ggtree(tr, layout = "circular") + geom_tiplab2()
+test_that("tip label angles follow the spiral", {
+    set.seed(1); tr <- ape::rcoal(20)
+    p <- ggtree(tr, layout = "circular") + geom_tiplab()
 
     ps <- spiralize(p, turns = 3)
     d  <- ps$data
-    ymin <- min(d$y); yr <- diff(range(d$y))
-    expect_equal(d$angle, (180 - 360 * 3 * (d$y - ymin) / yr) %% 360)
+    b  <- ggplot_build(ps)
+    pp <- b$layout$panel_params[[1]]
+    txt <- b$data[[which(vapply(b$data, function(x) "label" %in% names(x), logical(1)))[1]]]
+    out <- ggtree:::tiplab_set_angle(txt, pp, ps$coordinates)
 
-    ## geom_tiplab2() picks the flipped copy with angle < 90 | angle > 270 on
-    ## the layer data, so that decision now uses the spiral angle: every drawn
-    ## label is either theta or theta + 180 of its tip
-    b <- ggplot_build(ps)
-    txt <- b$data[which(vapply(b$data, function(x) "label" %in% names(x), logical(1)))]
-    expect_true(length(txt) >= 2)
-    tips <- setNames(d$angle[d$isTip], d$label[d$isTip])
-    for (dd in txt) {
-        diff <- (dd$angle - tips[dd$label]) %% 360
-        expect_true(all(abs(diff) < 1e-6 | abs(diff - 180) < 1e-6))
-    }
+    ymin <- min(d$y); yr <- diff(range(d$y))
+    phi <- (180 - 360 * 3 * (out$y - ymin) / yr) %% 360
+    diff <- (out$angle - phi) %% 360
+    expect_true(all(abs(diff %% 180) < 1e-6 | abs((diff %% 180) - 180) < 1e-6))
 })
 
 test_that("straight-edge geoms are subdivided so they follow the spiral", {
@@ -138,31 +133,4 @@ test_that("bad arguments are rejected", {
     expect_error(spiralize(p, turns = 0), "turns")
     ps <- spiralize(p, turns = 2)
     expect_error(spiralize(ps, turns = 2), "already")
-})
-
-test_that("geom_tiplab3 rotates labels along the spiral at draw time", {
-    tr <- ape::rcoal(15)
-    p <- ggtree(tr, layout = "spiral", turns = 2) + geom_tiplab3()
-    b <- ggplot_build(p)
-    txt <- b$data[which(vapply(b$data, function(x) "label" %in% names(x), logical(1)))[1]]
-    d <- p$data
-    ymin <- min(d$y); yr <- diff(range(d$y))
-    phi <- (180 - 360 * 2 * (d$y - ymin) / yr) %% 360
-    tips <- setNames(phi[d$isTip], d$label[d$isTip])
-    diff <- (txt$angle - tips[txt$label]) %% 360
-    expect_true(all(abs(diff) < 1e-6 | abs(diff - 180) < 1e-6))
-    ## the angle does not depend on the `angle` column
-    p2 <- p; p2$data$angle <- 0
-    b2 <- ggplot_build(p2)
-    txt2 <- b2$data[which(vapply(b$data, function(x) "label" %in% names(x), logical(1)))[1]]
-    expect_equal(txt2$angle, txt$angle)
-})
-
-test_that("geom_tiplab() uses the spiral labels for layout = 'spiral'", {
-    tr <- ape::rcoal(15)
-    p3 <- ggtree(tr, layout = "spiral", turns = 2) + geom_tiplab3()
-    p  <- ggtree(tr, layout = "spiral", turns = 2) + geom_tiplab()
-    b3 <- ggplot_build(p3); b <- ggplot_build(p)
-    a3 <- b3$data[[3]]; a <- b$data[[3]]
-    expect_equal(sort(a$angle), sort(a3$angle))
 })

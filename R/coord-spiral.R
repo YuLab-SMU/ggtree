@@ -129,11 +129,12 @@ CoordSpiral <- ggproto("CoordSpiral", ggplot2::CoordPolar,
     }
 )
 
-## ggtree stores the polar angle of a node in the `angle` column and
-## `geom_tiplab2()` flips labels with `angle < 90 | angle > 270`, an aesthetic
-## that is evaluated on the layer data *before* the coordinate is applied.
-## So the spiral angle has to be written into the data, not into transform():
-## only then do the drawn rotation and the flip decision agree.
+## ggtree stores the polar angle of a node in the `angle` column, which
+## `geom_cladelab()`/`geom_strip()` (and other text layers) still read.  Those
+## consumers evaluate `subset = angle < 90 | angle > 270` on the layer data
+## *before* the coordinate is applied, so the spiral angle has to be written
+## into the data, not into transform(): only then do the drawn rotation and
+## the flip decision agree.  `geom_tiplab()` no longer depends on this column.
 reangle_plot <- function(p, ymin, yr, turns, start = -pi/2, direction = 1) {
     fix <- function(d) {
         if (!is.data.frame(d) || !"y" %in% names(d))
@@ -172,11 +173,12 @@ reangle_plot <- function(p, ymin, yr, turns, start = -pi/2, direction = 1) {
 ##' mapping (including the subdivision of straight edges) happens when the plot
 ##' is drawn.
 ##'
-##' Only the `angle` column of the tree data (and of layers that carry their
-##' own data) is rewritten, so that labels are rotated along the spiral and
-##' `geom_tiplab2()` flips them on the correct side; coordinates and every other
-##' column are left as they are. Because of that, `p |> spiralize() |> layout_circular()`
-##' draws a circular tree again, with label angles as set for the spiral.
+##' The `angle` column of the tree data (and of layers that carry their own
+##' data) is rewritten so that text layers which read that column (such as
+##' `geom_cladelab()` and `geom_strip()`) are rotated along the spiral;
+##' coordinates and every other column are left as they are. `geom_tiplab()`
+##' derives its angle from the geometry when the plot is drawn, so it does not
+##' depend on this column.
 ##'
 ##' @param p a tree view, e.g. the output of [ggtree()]
 ##' @param turns number of revolutions, defaults to 3
@@ -191,7 +193,7 @@ reangle_plot <- function(p, ymin, yr, turns, start = -pi/2, direction = 1) {
 ##' @examples
 ##' library(ape)
 ##' tr <- rtree(30)
-##' p <- ggtree(tr, layout = "circular") + geom_tiplab2()
+##' p <- ggtree(tr, layout = "circular") + geom_tiplab()
 ##' p |> spiralize(turns = 3)
 spiralize <- function(p, turns = 3, pitch = 1.15, direction = 1,
                       start = -pi/2, clip = "off") {

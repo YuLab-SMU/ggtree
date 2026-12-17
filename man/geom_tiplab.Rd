@@ -108,10 +108,11 @@ add tip label layer for a tree
 'geom_tiplab' not only supports using text or label geom to display tip labels,
 but also supports image geom to label tip with image files or phylopics.
 
-For adding tip labels to a tree with circular layout, 'geom_tiplab' will
-automatically adjust the angle of the tip labels to the tree by
-internally calling 'geom_tiplab2'. For a tree drawn on a spiral
-(see \code{\link[=coord_spiral]{coord_spiral()}} and \code{layout = "spiral"}), it uses \code{\link[=geom_tiplab3]{geom_tiplab3()}}.
+Tip labels are rotated along the branch that reaches each tip, whatever the
+layout (rectangular, circular, fan, spiral, unrooted, ...): the angle is
+derived from the geometry at draw time, and labels on the left half are
+flipped so they always read away from the tree. Giving \code{angle} explicitly
+disables this. 'geom_tiplab2' is kept as a deprecated alias.
 
 Long labels can extend beyond the plot panel. Use \code{ggplot2::xlim()}
 to add space based on the plotted tree width. With \code{branch.length = "none"}, the x

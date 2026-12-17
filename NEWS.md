@@ -1,3 +1,7 @@
+# ggtree 4.5.1.010
+
++ `geom_tiplab()` now derives the label angle at draw time from the branch that reaches each tip, for every layout (rectangular, circular, fan, spiral, radial, dendrogram, unrooted); labels on the left half are flipped in the same geom. The cached `angle` column is no longer read, `geom_tiplab2()` is a deprecated alias of `geom_tiplab()`, `geom_tiplab3()` is removed, and the dendrogram special case is gone (2026-12-17, Thu)
+
 # ggtree 4.5.1.009
 
 + new `layout = "spiral"` (also `spiralize()` and `layout_spiral()`) draws a tree on a multi-revolution Archimedean spiral; `coord_spiral()` keeps winding past one turn and reports a `distance()`, so ggplot2 subdivides branches, `geom_hilight()` bands, `geom_cladelab()` bars, `geom_strip()` bars and `geom_taxalink()` links into short pieces that follow the curve (2026-12-17, Thu)

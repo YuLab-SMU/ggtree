@@ -38,16 +38,17 @@ on an Archimedean spiral. It is a plot-level transform in the spirit of
 mapping (including the subdivision of straight edges) happens when the plot
 is drawn.
 
-Only the \code{angle} column of the tree data (and of layers that carry their
-own data) is rewritten, so that labels are rotated along the spiral and
-\code{geom_tiplab2()} flips them on the correct side; coordinates and every other
-column are left as they are. Because of that, \code{p |> spiralize() |> layout_circular()}
-draws a circular tree again, with label angles as set for the spiral.
+The \code{angle} column of the tree data (and of layers that carry their own
+data) is rewritten so that text layers which read that column (such as
+\code{geom_cladelab()} and \code{geom_strip()}) are rotated along the spiral;
+coordinates and every other column are left as they are. \code{geom_tiplab()}
+derives its angle from the geometry when the plot is drawn, so it does not
+depend on this column.
 }
 \examples{
 library(ape)
 tr <- rtree(30)
-p <- ggtree(tr, layout = "circular") + geom_tiplab2()
+p <- ggtree(tr, layout = "circular") + geom_tiplab()
 p |> spiralize(turns = 3)
 }
 \seealso{

@@ -3,10 +3,11 @@
 ##' 'geom_tiplab' not only supports using text or label geom to display tip labels, 
 ##' but also supports image geom to label tip with image files or phylopics.
 ##'     
-##' For adding tip labels to a tree with circular layout, 'geom_tiplab' will 
-##' automatically adjust the angle of the tip labels to the tree by 
-##' internally calling 'geom_tiplab2'. For a tree drawn on a spiral
-##' (see [coord_spiral()] and `layout = "spiral"`), it uses [geom_tiplab3()].
+##' Tip labels are rotated along the branch that reaches each tip, whatever the
+##' layout (rectangular, circular, fan, spiral, unrooted, ...): the angle is
+##' derived from the geometry at draw time, and labels on the left half are
+##' flipped so they always read away from the tree. Giving `angle` explicitly
+##' disables this. 'geom_tiplab2' is kept as a deprecated alias.
 ##'
 ##' Long labels can extend beyond the plot panel. Use `ggplot2::xlim()`
 ##' to add space based on the plotted tree width. With `branch.length = "none"`, the x
@@ -132,7 +133,7 @@ geom_tiplab_as_ylab <- function(hjust = 0, position = "right", ...) {
 geom_tiplab_rectangular <- function(mapping=NULL, hjust = 0,  align = FALSE, 
                                     linetype = "dotted", linesize=0.5, geom="text",  
                                     offset=0, #family = "", fontface = "plain", 
-                                    node="external", spiral = FALSE, ...) {
+                                    node="external", elbow = TRUE, from_parent = TRUE, ...) {
     params <- list(...)
     if ("nudge_x" %in% names(params)){
         if (offset != 0){
@@ -147,9 +148,9 @@ geom_tiplab_rectangular <- function(mapping=NULL, hjust = 0,  align = FALSE,
     }
     geom <- match.arg(geom, c("text", "label", "shadowtext", "image", "phylopic"))
     if (geom == "text") {
-        label_geom <- if (spiral) geom_spiral_text2_interactive else geom_text2_interactive
+        label_geom <- geom_text2_interactive
     } else if (geom == "label") {
-        label_geom <- if (spiral) geom_spiral_label2_interactive else geom_label2_interactive
+        label_geom <- geom_label2_interactive
     } else if (geom == 'shadowtext') {
         check_installed("shadowtext", "for `geom_tiplab()` with geom = 'shadowtext'.")
         label_geom <- get_fun_from_pkg("shadowtext", "geom_shadowtext_interactive")
@@ -215,6 +216,23 @@ geom_tiplab_rectangular <- function(mapping=NULL, hjust = 0,  align = FALSE,
                                     "lineheight", "fill", "position", "nudge_y", "show.legend", "check_overlap",
                                     "parse", "inherit.aes", "na.rm", "label.r", "label.size", "label.padding",
                                     "bg.colour", "bg.r", IPAR_NAMES))
+    auto_angle <- !("angle" %in% names(params)) &&
+                  !(!is.null(mapping) && "angle" %in% names(mapping))
+    label_layer <- if (geom %in% c("image", "phylopic")) {
+        do.call(label_geom, imageparams)
+    } else {
+        do.call(label_geom, labelparams)
+    }
+    if (geom %in% c("text", "label", "shadowtext")) {
+        if (isTRUE(from_parent)) {
+            ## added after layer() so that geoms with their own aesthetic list
+            ## (shadowtext) do not warn about an unknown aesthetic
+            label_layer$mapping <- modifyList(label_layer$mapping,
+                                              aes(parent = parent))
+        }
+        label_layer$geom <- tiplab_geom(label_layer$geom, elbow = elbow,
+                                        auto_angle = auto_angle)
+    }
     list(
         if (show_segment){
             lineparams <- list(mapping = segment_mapping, linetype=linetype, nudge_x = offset, linewidth = linesize, stat = StatTreeData)
@@ -223,19 +241,15 @@ geom_tiplab_rectangular <- function(mapping=NULL, hjust = 0,  align = FALSE,
             do.call("geom_segment2_interactive", lineparams)
         }
        ,
-        if (geom %in% c("image", "phylopic")) {
-            do.call("label_geom", imageparams)
-        } else {
-            do.call("label_geom", labelparams)
-        }
+        label_layer
     )
 }
 
 
 ##' add tip label for circular layout
 ##'
-##' 'geom_tiplab2' will automatically adjust the angle of the tip labels 
-##' to the tree with circular layout
+##' Deprecated: [geom_tiplab()] now works for circular layouts (and every other
+##' layout) by itself.
 ##'
 ##' @title geom_tiplab2
 ##' @param mapping aes mapping
@@ -249,44 +263,9 @@ geom_tiplab_rectangular <- function(mapping=NULL, hjust = 0,  align = FALSE,
 ##' set.seed(123)
 ##' tr <- rtree(10)
 ##' ggtree(tr, layout = "circular") + geom_tiplab2()
-##' @references <https://groups.google.com/forum/#!topic/bioc-ggtree/o35PV3iHO-0>
 ##' @seealso [geom_tiplab]
-##' @importFrom rlang new_quosure parse_expr
 geom_tiplab2 <- function(mapping=NULL, hjust=0, ...) {
-    params <- list(...)
-    #if ("nodelab" %in% names(params) && params[["nodelab"]]){
-    #    # for geom_nodelab
-    #    subset1 <- "(!isTip & (angle < 90 | angle > 270))"
-    #    subset2 <- "(!isTip & (angle >= 90 & angle <= 270))"
-    #}else{
-    #    # for geom_tiplab
-    #    subset1 <- "(isTip & (angle < 90 | angle > 270))"
-    #    subset2 <- "(isTip & (angle >= 90 & angle <=270))"
-    #}
-    subset1 <- "(angle < 90 | angle > 270)"
-    subset2 <- "(angle >= 90 & angle <=270)"
-    m1 <- aes(subset=!!new_quosure(parse_expr(subset1)), angle=.data[["angle"]], node = .data[["node"]])
-    m2 <- aes(subset=!!new_quosure(parse_expr(subset2)), angle=.data[["angle"]]+180, node = .data[["node"]])
-
-    if (!is.null(mapping)) {
-        if (!is.null(mapping$subset)) {
-            newsubset1 <- paste0(get_aes_var(mapping, "subset"), '&', subset1)
-            newsubset2 <- paste0(get_aes_var(mapping, "subset"), '&', subset2)
-            m1 <- aes(angle = .data[["angle"]], node = .data[["node"]], subset = !!subset_quosure(mapping, newsubset1))
-            m2 <- aes(angle = .data[["angle"]]+180, node = .data[["node"]], subset = !!subset_quosure(mapping, newsubset2))
-        }
-        m1 <- modifyList(mapping, m1)
-        m2 <- modifyList(mapping, m2)
-    }
-    #params[["nodelab"]] <- NULL
-    params1 <- params2 <- params
-    params1[["mapping"]] <- m1
-    params1[["hjust"]] <- hjust
-    params2[["mapping"]] <- m2
-    params2[["hjust"]] <- 1-hjust
-    list(do.call("geom_tiplab_rectangular", params1),
-         do.call("geom_tiplab_rectangular", params2)
-         )
+    geom_tiplab(mapping = mapping, hjust = hjust, ...)
 }
 
 geom_tiplab_circular <- geom_tiplab2

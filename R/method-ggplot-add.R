@@ -316,17 +316,6 @@ ggplot_add.facet_plot <- function(object, plot, object_name, ...) {
 ##' @export
 ggplot_add.tiplab <- function(object, plot, object_name, ...) {
     layout <- get_layout(plot)
-    if (layout == 'dendrogram'){
-        if( object$hjust == 0 ){
-            object$hjust = 1
-        }
-        if (!'vjust' %in% names(object)){
-            object$vjust = .5
-        }
-        if (!'angle' %in% names(object)){
-            object$angle = 90
-        }
-    }
     if (object$as_ylab) {
         if (layout != "rectangular" && layout != "dendrogram") {
             stop("displaying tiplab as y labels only supports rectangular layout")
@@ -350,16 +339,12 @@ ggplot_add.tiplab <- function(object, plot, object_name, ...) {
     }
 
     object$as_ylab <- NULL
-    if (identical(layout, "spiral")) {
-        object$spiral <- TRUE
-        ly <- do.call(geom_tiplab_rectangular, object)
-    } else if (layout %in% c('circular', 'fan', "unrooted", 
-                      "equal_angle", "daylight", "ape", "tree_and_leaf", "inward_circular")){
-        ly <- do.call(geom_tiplab_circular, object)
-    } else {
-        #object$nodelab <- NULL
-        ly <- do.call(geom_tiplab_rectangular, object)
-    }
+    ## the label angle is derived from the branch at draw time; `elbow` tells
+    ## the geom which end of the last branch segment to use, and `from_parent`
+    ## whether the data carries the `parent` column needed for it
+    object$elbow <- layout_elbow(plot)
+    object$from_parent <- tiplab_has_parent(object, plot)
+    ly <- do.call(geom_tiplab_rectangular, object)
     ggplot_add(ly, plot, object_name, ...)
 }
 

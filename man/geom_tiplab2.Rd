@@ -20,17 +20,14 @@ tip label layer
 add tip label for circular layout
 }
 \details{
-'geom_tiplab2' will automatically adjust the angle of the tip labels
-to the tree with circular layout
+Deprecated: \code{\link[=geom_tiplab]{geom_tiplab()}} now works for circular layouts (and every other
+layout) by itself.
 }
 \examples{
 library(ggtree)
 set.seed(123)
 tr <- rtree(10)
 ggtree(tr, layout = "circular") + geom_tiplab2()
-}
-\references{
-\url{https://groups.google.com/forum/#!topic/bioc-ggtree/o35PV3iHO-0}
 }
 \seealso{
 \link{geom_tiplab}
