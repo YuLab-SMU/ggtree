@@ -5,7 +5,8 @@
 ##'     
 ##' For adding tip labels to a tree with circular layout, 'geom_tiplab' will 
 ##' automatically adjust the angle of the tip labels to the tree by 
-##' internally calling 'geom_tiplab2'.
+##' internally calling 'geom_tiplab2'. For a tree drawn on a spiral
+##' (see [coord_spiral()] and `layout = "spiral"`), it uses [geom_tiplab3()].
 ##'
 ##' Long labels can extend beyond the plot panel. Use `ggplot2::xlim()`
 ##' to add space based on the plotted tree width. With `branch.length = "none"`, the x
@@ -131,7 +132,7 @@ geom_tiplab_as_ylab <- function(hjust = 0, position = "right", ...) {
 geom_tiplab_rectangular <- function(mapping=NULL, hjust = 0,  align = FALSE, 
                                     linetype = "dotted", linesize=0.5, geom="text",  
                                     offset=0, #family = "", fontface = "plain", 
-                                    node="external", ...) {
+                                    node="external", spiral = FALSE, ...) {
     params <- list(...)
     if ("nudge_x" %in% names(params)){
         if (offset != 0){
@@ -146,9 +147,9 @@ geom_tiplab_rectangular <- function(mapping=NULL, hjust = 0,  align = FALSE,
     }
     geom <- match.arg(geom, c("text", "label", "shadowtext", "image", "phylopic"))
     if (geom == "text") {
-        label_geom <- geom_text2_interactive
+        label_geom <- if (spiral) geom_spiral_text2_interactive else geom_text2_interactive
     } else if (geom == "label") {
-        label_geom <- geom_label2_interactive
+        label_geom <- if (spiral) geom_spiral_label2_interactive else geom_label2_interactive
     } else if (geom == 'shadowtext') {
         check_installed("shadowtext", "for `geom_tiplab()` with geom = 'shadowtext'.")
         label_geom <- get_fun_from_pkg("shadowtext", "geom_shadowtext_interactive")

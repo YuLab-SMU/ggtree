@@ -1,3 +1,8 @@
+# ggtree 4.5.1.009
+
++ new `layout = "spiral"` (also `spiralize()` and `layout_spiral()`) draws a tree on a multi-revolution Archimedean spiral; `coord_spiral()` keeps winding past one turn and reports a `distance()`, so ggplot2 subdivides branches, `geom_hilight()` bands, `geom_cladelab()` bars, `geom_strip()` bars and `geom_taxalink()` links into short pieces that follow the curve (2026-12-17, Thu)
++ new `geom_tiplab3()` for trees on a spiral: label angles are derived from the spiral itself at draw time and flipped on the left half, so they stay aligned for any number of turns; `geom_tiplab()` picks it up automatically when `layout = "spiral"` (2026-12-17, Thu)
+
 # ggtree 4.5.1.008
 
 + `rotate()` no longer leaves internal nodes without coordinates, so branches above a rotated clade stay connected; the node's parent y is computed from its children only, and pre-existing blank rows outside the clade are left untouched (2026-12-11, Fri)

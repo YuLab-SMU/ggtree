@@ -350,7 +350,10 @@ ggplot_add.tiplab <- function(object, plot, object_name, ...) {
     }
 
     object$as_ylab <- NULL
-    if (layout %in% c('circular', 'fan', "unrooted", 
+    if (identical(layout, "spiral")) {
+        object$spiral <- TRUE
+        ly <- do.call(geom_tiplab_rectangular, object)
+    } else if (layout %in% c('circular', 'fan', "unrooted", 
                       "equal_angle", "daylight", "ape", "tree_and_leaf", "inward_circular")){
         ly <- do.call(geom_tiplab_circular, object)
     } else {
@@ -596,7 +599,7 @@ ggplot_add.cladelab <- function(object, plot, object_name, ...){
                                      align=da_node_label$align, 
                                      extend=da_node_label$extend)
     }
-    if (layout %in% c("circular", "radial", "fan", "inward_circular") &&
+    if (layout %in% c("circular", "radial", "fan", "inward_circular", "spiral") &&
         any(da_node_label$angle == "auto", na.rm = TRUE)) {
         # rotate_tree() updates automatic angles in materialized label layers.
         textdata$.ggtree_horizontal <- da_node_label$horizontal
@@ -1063,7 +1066,17 @@ ggplot_add.taxalink <- function(object, plot, object_name, ...){
         object$mapping <- aes(x=!!sym("x"), y=!!sym("y"), xend=!!sym("xend"), yend=!!sym("yend"))
     }
     params <- c(list(data=object$data, mapping=object$mapping, outward=object$outward), object$params)
-    obj <- do.call("geom_curvelink_interactive", params)
+    if (inherits(plot$coordinates, "CoordSpiral")) {
+        ## a curved link does not survive the multi-turn mapping: its bezier is
+        ## built from the wrapped angular difference. On a spiral the link is a
+        ## plain segment, which ggplot2 subdivides into the spiral arc.
+        params <- params[!names(params) %in% c("outward", "angle", "ncp",
+                                               "curvature", "hratio",
+                                               "curveangle", "square")]
+        obj <- do.call(ggplot2::geom_segment, params)
+    } else {
+        obj <- do.call("geom_curvelink_interactive", params)
+    }
     ggplot_add(obj, plot, object_name, ...)
 }
 

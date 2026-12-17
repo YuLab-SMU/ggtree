@@ -23,6 +23,11 @@
 ##' @param hang numeric The fraction of the tree plot height by which labels should hang 
 ##' below the rest of the plot. A negative value will cause the labels to hang down from 0. This
 ##' parameter only work with the 'dendrogram' layout for 'hclust' like class, default is 0.1.
+##' @param turns number of revolutions, only used when `layout = "spiral"`, see
+##' [coord_spiral()]
+##' @param pitch radial distance gained per revolution in units of the tree
+##' height, only used when `layout = "spiral"`; 1 puts one tree height between
+##' two whorls
 ##' @return tree
 ##' @importFrom ggplot2 ggplot
 ##' @importFrom ggplot2 xlab
@@ -66,7 +71,18 @@ ggtree <- function(tr,
                    xlim = NULL,
                    layout.params = list(as.graph = TRUE),
                    hang = .1,
+                   turns = 3,
+                   pitch = 1.15,
                    ...) {
+
+    # "spiral" is not a layout of its own: the coordinates are the rectangular
+    # ones and the winding is done by coord_spiral() at the end, so every
+    # layer that is added later is drawn on the spiral as well.
+    spiral_layout <- is.character(layout) && length(layout) == 1 &&
+                     identical(layout, "spiral")
+    if (spiral_layout) {
+        layout <- "rectangular"
+    }
 
     # Validate a layout name. A function is not an error here: it is how an
     # external layout (igraph, ...) is passed in, see .check.graph.layout().
@@ -164,6 +180,8 @@ ggtree <- function(tr,
         p <- p + layout_fan(open.angle)
     } else if (layout == "dendrogram") {
         p <- p + layout_dendrogram()
+    } else if (spiral_layout) {
+        p <- spiralize(p, turns = turns, pitch = pitch)
     } else if (layout %in% c("daylight", "equal_angle", "ape", "tree_and_leaf")) {
         p <- p + ggplot2::coord_fixed()
         d <- p$data
