@@ -1,7 +1,7 @@
 Package: ggtree
 Type: Package
 Title: an R package for visualization of tree and annotation data
-Version: 4.5.2.002
+Version: 4.5.2.003
 Authors@R: c(
        person("Guangchuang", "Yu",     email = "guangchuangyu@gmail.com", role = c("aut", "cre", "cph"), 
             comment = c(ORCID = "0000-0002-6485-8781")),
@@ -29,11 +29,12 @@ Imports:
     ggfun (>= 0.2.3.001),
     ggiraph (>= 0.9.1),
     ggplot2 (>= 4.0.0),
+    grDevices,
     grid,
     magrittr,
     methods,
     purrr,
-    rlang,
+    rlang (>= 1.1.0),
     scales,
     stats,
     tidyr,
@@ -48,7 +49,6 @@ Suggests:
     ggpp,
     ggplotify,
     shadowtext,
-    grDevices,
     knitr,
     prettydoc,
     rmarkdown,

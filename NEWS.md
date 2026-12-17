@@ -17,6 +17,10 @@
 
 -->
 
+# ggtree 4.5.2.003
++ `ggplot_build()` caches the built plot in the plot's environment while the data, layers, scales, theme, coordinates, facets, labels and guides are unchanged, and rebuilds a newly appended layer of an otherwise unchanged plot without rebuilding the existing layers (2026-12-17, Thu)
++ `print.ggtree()` reuses the cached build and, for the same device and size, the cached gtable, so repeated `print()`/`ggsave()` of the same plot skips the rebuild (2026-12-17, Thu)
+
 # ggtree 4.5.2.002
 + `geom_cladelab()` and `geom_striplab()` now pass `layout` to `build_text_layer()` in the `geom = "shadowtext"` branch; the missing argument made every shadowtext clade/strip label fail with `argument "layout" is missing` (breaks `MicrobiotaProcess::ggdiffclade()`) (2026-12-17, Thu)
 
