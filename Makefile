@@ -93,7 +93,7 @@ update:
 
 push:
 	git push upstream devel;\
-	git push yulab devel;\
+	#git push yulab devel;\
 	git push origin devel
 
 
