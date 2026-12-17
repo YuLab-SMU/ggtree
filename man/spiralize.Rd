@@ -39,11 +39,11 @@ mapping (including the subdivision of straight edges) happens when the plot
 is drawn.
 
 The \code{angle} column of the tree data (and of layers that carry their own
-data) is rewritten so that text layers which read that column (such as
-\code{geom_cladelab()} and \code{geom_strip()}) are rotated along the spiral;
-coordinates and every other column are left as they are. \code{geom_tiplab()}
-derives its angle from the geometry when the plot is drawn, so it does not
-depend on this column.
+data) is rewritten so that user layers which map that column explicitly
+follow the spiral; coordinates and every other column are left as they
+are.  \code{geom_tiplab()}, \code{geom_cladelab()} and \code{geom_strip()} derive their
+angle from the geometry when the plot is drawn, so they do not depend on
+this column.
 }
 \examples{
 library(ape)

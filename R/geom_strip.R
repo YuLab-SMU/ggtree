@@ -235,7 +235,8 @@ get_striplab_position <- function(data, taxa1, taxa2, offset, angle="auto",
     }
     angle <- df$angle
     mx <- mx * adjustRatio + offset
-    data.frame(x = mx, xend = mx, y = df$y, yend=df$yend, angle = angle)
+    data.frame(x = mx, xend = mx, y = df$y, yend=df$yend, angle = angle,
+               .ggtree_auto_angle = df$.ggtree_auto_angle)
 }
 
 get_striplab_position_ <- function(data, taxa1, taxa2, angle, extend = 0, horizontal){
@@ -252,8 +253,10 @@ get_striplab_position_ <- function(data, taxa1, taxa2, angle, extend = 0, horizo
     d <- data.frame(x=max(xx), y=min(yy)-extend[2], yend=max(yy)+extend[1])
     if (missing(angle))
         return(d)
+    d$.ggtree_auto_angle <- NA_real_
     if (is.character(angle) && length(angle) == 1L && angle == "auto") {
         d$angle <- striplab_auto_angle(data, taxa1, taxa2, horizontal = horizontal)
+        d$.ggtree_auto_angle <- d$angle
     } else {
         d$angle <- angle
     }

@@ -444,27 +444,33 @@ build_text_layer <- function(data, object, params, layout){
         text_dot_params$parse <- if (is.null(object$parse)) FALSE else object$parse
     }
     text_obj <- c(text_obj, text_dot_params)
-    if (object$geom == "text"){
-        if (layout %in% c("circular", "radial", "daylight", "fan", "unrooted", "ape", "inward_circular", "equal_angle", "tree_and_leaf", "spiral") && 
-            (is.null(object$params$horizontal) || object$params$horizontal)){
-            m1 <- aes(subset=.data[["angle"]] < 90 | .data[["angle"]] > 270, angle=.data[["angle"]])
-            m2 <- aes(subset=.data[["angle"]] >= 90 & .data[["angle"]] <=270, angle=.data[["angle"]]+180)
-            m1 <- modifyList(text_obj$mapping, m1)
-            m2 <- modifyList(text_obj$mapping, m2)
-            text_obj1 <- text_obj2 <- text_obj
-            text_obj1$mapping <- m1
-            text_obj2$mapping <- m2
-            text_obj2$hjust <- 1
-            textlayer <- list(do.call("geom_text2_interactive", text_obj1), do.call("geom_text2_interactive", text_obj2))
-        }else{
-            textlayer <- do.call("geom_text2_interactive", text_obj)
+    ## circular-like layouts rotate the label along the radius; the flip for
+    ## labels that would read backwards and the `angle = "auto"` direction are
+    ## worked out at draw time (see cladelabel_geom())
+    circular_like <- layout %in% c("circular", "radial", "daylight", "fan",
+                                   "unrooted", "ape", "inward_circular",
+                                   "equal_angle", "tree_and_leaf", "spiral")
+    horizontal <- object$params$horizontal
+    flip <- circular_like && (is.null(horizontal) || isTRUE(horizontal))
+    label_layer <- switch(object$geom,
+                          text = do.call("geom_text2_interactive", text_obj),
+                          label = do.call("geom_label2_interactive", text_obj),
+                          shadowtext = do.call("label_geom", text_obj),
+                          NULL)
+    if (!is.null(label_layer)) {
+        d <- label_layer$data
+        m <- label_layer$mapping
+        if (is.data.frame(d)) {
+            if (".ggtree_auto_angle" %in% names(d) &&
+                any(!is.na(d$.ggtree_auto_angle)))
+                m <- modifyList(m, aes(.ggtree_auto_angle = .ggtree_auto_angle))
+            if (".ggtree_horizontal" %in% names(d))
+                m <- modifyList(m, aes(.ggtree_horizontal = .ggtree_horizontal))
         }
+        label_layer$mapping <- m
+        label_layer$geom <- cladelabel_geom(label_layer$geom, flip = flip)
+        text_obj <- list(label_layer)
     }
-    text_obj <- switch(object$geom,
-                       text = textlayer, #do.call("geom_text", text_obj),
-                       label = do.call("geom_label2_interactive", text_obj),
-                       shadowtext = do.call("label_geom", text_obj)
-                      )
     return(text_obj)
 }
 

@@ -118,3 +118,60 @@ tiplab_has_parent <- function(object, plot) {
     if (is.null(d)) d <- plot$data
     is.data.frame(d) && all(c("node", "parent") %in% names(d))
 }
+
+## ---------------------------------------------------------------------------
+## Draw-time angle for clade / strip labels with `angle = "auto"`
+##
+## The auto angle is the direction of the radius at the label anchor, i.e. the
+## direction in which x (the depth) increases through `coord`.  The `angle`
+## column is only used for labels that carry an explicit angle
+## (`.ggtree_auto_angle` NA).
+## ---------------------------------------------------------------------------
+
+adjust_cladelabel_angle_vec <- function(angle, horizontal) {
+    ifelse(horizontal, angle,
+           ifelse(angle > 180, angle + 90, angle + 270))
+}
+
+## vectorized finite-difference direction of increasing x at the anchor
+anchor_direction_x <- function(coord, panel_params, x, y) {
+    r <- range(x, na.rm = TRUE)
+    eps <- if (is.finite(diff(r)) && diff(r) > 0) diff(r) / 1e6 else 1e-6
+    panel_direction(coord, panel_params, x, y, x + eps, y)
+}
+
+cladelabel_set_angle <- function(data, panel_params, coord, flip = FALSE) {
+    n <- nrow(data)
+    ang <- data$angle
+    auto <- rep(FALSE, n)
+    if (".ggtree_auto_angle" %in% names(data))
+        auto <- !is.na(data$.ggtree_auto_angle)
+    horizontal <- rep(TRUE, n)
+    if (".ggtree_horizontal" %in% names(data))
+        horizontal <- data$.ggtree_horizontal
+    if (any(auto)) {
+        phi <- anchor_direction_x(coord, panel_params, data$x[auto], data$y[auto])
+        ang[auto] <- adjust_cladelabel_angle_vec(phi, horizontal[auto])
+    }
+    if (isTRUE(flip)) {
+        f <- horizontal & ang >= 90 & ang <= 270
+        ang <- ifelse(f, ang + 180, ang)
+        hjust <- data$hjust
+        if (is.null(hjust)) hjust <- 0
+        data$hjust <- ifelse(f, 1, hjust)
+    }
+    data$angle <- ang
+    data
+}
+
+cladelabel_geom <- function(parent, flip = FALSE) {
+    parent_geom <- parent
+    ggplot2::ggproto(NULL, parent_geom,
+        cladelabel_flip = flip,
+        draw_panel = function(self, data, panel_params, coord, ...) {
+            data <- cladelabel_set_angle(data, panel_params, coord,
+                                         flip = isTRUE(self$cladelabel_flip))
+            parent_geom$draw_panel(data, panel_params, coord, ...)
+        }
+    )
+}

@@ -1,3 +1,7 @@
+# ggtree 4.5.1.012
+
++ `geom_cladelab()`, `geom_striplab()` and `geom_strip()` with `angle = "auto"` now derive the label angle from the geometry at draw time, like `geom_tiplab()`; labels on the left half are flipped in the geom, and the cached `angle` column is no longer needed (2026-12-17, Thu)
+
 # ggtree 4.5.1.011
 
 + `geom_tiplab()` guards the draw-time label angle against missing coordinates and zero-length branches (2026-12-17, Thu)

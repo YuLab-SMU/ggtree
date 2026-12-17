@@ -47,15 +47,23 @@ test_that("geom_strip(angle = 'auto') honours horizontal = FALSE", {
             geom_strip(1, 2, label = "Test Label",
                        angle = "auto", horizontal = horizontal)
     }
-
-    upright <- rot_of_label(mk(TRUE), "Test Label")
-    rotated <- rot_of_label(mk(FALSE), "Test Label")
-
+    p_u <- mk(TRUE); p_r <- mk(FALSE)
+    ## the auto angle follows the radius at the label anchor; the horizontal
+    ## label is flipped on the left half, the non-horizontal one is turned by
+    ## 90 degrees instead
+    b <- ggplot2::ggplot_build(p_u)
+    li <- which(vapply(b$data, function(d) "label" %in% names(d), logical(1)))[1]
+    phi <- ggtree:::cladelabel_set_angle(b$data[[li]],
+                                         b$layout$panel_params[[1]],
+                                         p_u$coordinates, flip = FALSE)$angle
+    flip <- phi >= 90 & phi <= 270
+    upright <- rot_of_label(p_u, "Test Label")
+    rotated <- rot_of_label(p_r, "Test Label")
     expect_length(upright, 1)
     expect_length(rotated, 1)
-    # `adjust_cladelabel_angle()` adds 270 to angles <= 180 when the label
-    # follows the branch instead of staying horizontal
-    expect_equal(rotated, upright + 270)
+    expect_equal(upright, if (flip) phi + 180 else phi, tolerance = 1e-6)
+    expect_equal(rotated, ifelse(phi > 180, phi + 90, phi + 270),
+                 tolerance = 1e-6)
 })
 
 test_that("geom_strip() still accepts a numeric angle unchanged", {

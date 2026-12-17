@@ -584,9 +584,8 @@ ggplot_add.cladelab <- function(object, plot, object_name, ...){
                                      align=da_node_label$align, 
                                      extend=da_node_label$extend)
     }
-    if (layout %in% c("circular", "radial", "fan", "inward_circular", "spiral") &&
-        any(da_node_label$angle == "auto", na.rm = TRUE)) {
-        # rotate_tree() updates automatic angles in materialized label layers.
+    if (any(da_node_label$angle == "auto", na.rm = TRUE)) {
+        ## marker for the draw-time angle computation
         textdata$.ggtree_horizontal <- da_node_label$horizontal
     }
     if (!is.null(object$data) && !is.null(object$mapping)){
@@ -794,33 +793,41 @@ ggplot_add.striplabel <- function(object, plot, object_name, ...) {
         return(ggplot_add(ly_bar, plot, object_name))
     }
 
-    ## `angle = "auto"` is documented for `geom_strip()`, but it was passed on
-    ## to `geom_text()` verbatim. grid then coerced the string "auto" to NA
-    ## ("NAs introduced by coercion") and aborted with "invalid 'rot' value".
-    ## Resolve it to a number first. #629
-    if (is.character(object$angle) && length(object$angle) == 1L &&
-        object$angle == "auto") {
-        horizontal <- object$params$horizontal
-        object$angle <- striplab_auto_angle(
-            d, object$taxa1, object$taxa2,
-            horizontal = if (is.null(horizontal)) TRUE else horizontal
-        )
+    ## `angle = "auto"` is resolved at draw time from the geometry (see
+    ## cladelabel_set_angle()), like geom_cladelab(); the angle column is only
+    ## a placeholder for those rows. #629
+    horizontal <- object$params$horizontal
+    horizontal <- if (is.null(horizontal)) TRUE else horizontal
+    auto_angle <- is.character(object$angle) && length(object$angle) == 1L &&
+                  object$angle == "auto"
+    strip_text_df$angle <- if (auto_angle) 0 else object$angle
+    if (auto_angle) {
+        strip_text_df$.ggtree_auto_angle <- 0
+        strip_text_df$.ggtree_horizontal <- horizontal
     }
 
     if(object$geom == 'text') {
-        ly_text <- geom_text(aes(x = !!sym("x"), y = !!sym("y"), label = !!sym("label")),
+        ly_text <- geom_text(aes(x = !!sym("x"), y = !!sym("y"),
+                                 label = !!sym("label"), angle = !!sym("angle")),
                              data = strip_text_df, size = object$fontsize,
-                             angle = object$angle, family = object$family,
+                             family = object$family,
                              hjust = object$hjust, parse = object$parse,
                              color = object$color, inherit.aes = FALSE
                              )
     } else {
-        ly_text <- geom_label(aes(x = !!sym("x"), y = !!sym("y"), label = !!sym("label")),
+        ly_text <- geom_label(aes(x = !!sym("x"), y = !!sym("y"),
+                                  label = !!sym("label"), angle = !!sym("angle")),
                               data = strip_text_df, size = object$fontsize,
-                              angle = object$angle, family = object$family,
+                              family = object$family,
                               hjust = object$hjust, parse = object$parse,
                               color = object$color, fill = object$fill, inherit.aes = FALSE
                               )
+    }
+    if (auto_angle) {
+        ly_text$mapping <- modifyList(ly_text$mapping,
+                                      aes(.ggtree_auto_angle = .ggtree_auto_angle,
+                                          .ggtree_horizontal = .ggtree_horizontal))
+        ly_text$geom <- cladelabel_geom(ly_text$geom, flip = horizontal)
     }
 
     ggplot_add(list(ly_bar, ly_text), plot, object_name, ...)
@@ -903,6 +910,9 @@ ggplot_add.striplab <- function(object, plot, object_name, ...){
                                  align = da_taxa_label$align,
                                  extend = da_taxa_label$extend)
     #}
+    if (any(da_taxa_label$angle == "auto", na.rm = TRUE)) {
+        textdata$.ggtree_horizontal <- da_taxa_label$horizontal
+    }
 
     if (!is.null(object$data) && !is.null(object$mapping)){
         object$data <- object$data[,!colnames(object$data) %in% c("x", "xend", "y", "yend", "label", "angle"),drop=FALSE]

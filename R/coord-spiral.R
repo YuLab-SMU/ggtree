@@ -129,12 +129,11 @@ CoordSpiral <- ggproto("CoordSpiral", ggplot2::CoordPolar,
     }
 )
 
-## ggtree stores the polar angle of a node in the `angle` column, which
-## `geom_cladelab()`/`geom_strip()` (and other text layers) still read.  Those
-## consumers evaluate `subset = angle < 90 | angle > 270` on the layer data
-## *before* the coordinate is applied, so the spiral angle has to be written
-## into the data, not into transform(): only then do the drawn rotation and
-## the flip decision agree.  `geom_tiplab()` no longer depends on this column.
+## ggtree stores the polar angle of a node in the `angle` column.  Built-in
+## label layers (geom_tiplab(), geom_cladelab(), geom_strip()) now derive their
+## angle from the geometry at draw time, so they follow the spiral without
+## help.  The column is still rewritten here so that user layers that map
+## `angle` explicitly (e.g. `aes(angle = angle)`) keep matching the drawing.
 reangle_plot <- function(p, ymin, yr, turns, start = -pi/2, direction = 1) {
     fix <- function(d) {
         if (!is.data.frame(d) || !"y" %in% names(d))
@@ -174,11 +173,11 @@ reangle_plot <- function(p, ymin, yr, turns, start = -pi/2, direction = 1) {
 ##' is drawn.
 ##'
 ##' The `angle` column of the tree data (and of layers that carry their own
-##' data) is rewritten so that text layers which read that column (such as
-##' `geom_cladelab()` and `geom_strip()`) are rotated along the spiral;
-##' coordinates and every other column are left as they are. `geom_tiplab()`
-##' derives its angle from the geometry when the plot is drawn, so it does not
-##' depend on this column.
+##' data) is rewritten so that user layers which map that column explicitly
+##' follow the spiral; coordinates and every other column are left as they
+##' are.  `geom_tiplab()`, `geom_cladelab()` and `geom_strip()` derive their
+##' angle from the geometry when the plot is drawn, so they do not depend on
+##' this column.
 ##'
 ##' @param p a tree view, e.g. the output of [ggtree()]
 ##' @param turns number of revolutions, defaults to 3
