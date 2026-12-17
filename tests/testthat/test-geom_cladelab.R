@@ -59,3 +59,20 @@ test_that("geom_cladelab(parse = TRUE) works on circular layouts too", {
     expect_false(is.null(g))
     expect_true(is.expression(g$label))
 })
+
+test_that("geom_cladelab(geom = 'shadowtext') passes the layout to build_text_layer()", {
+    # `build_text_layer()` needs `layout` to decide whether labels are flipped
+    # and how `angle = "auto"` is resolved. The shadowtext branch of
+    # `ggplot_add.cladelab()` used to call it without `layout`, so any plot
+    # using geom = "shadowtext" failed with
+    # `argument "layout" is missing, with no default`.
+    # `MicrobiotaProcess::ggdiffclade()` hits exactly this path.
+    skip_if_not_installed("shadowtext")
+    set.seed(1)
+    tr <- ape::rtree(5)
+
+    p <- ggtree(tr) + geom_cladelab(node = 6, label = "Test", geom = "shadowtext")
+
+    expect_no_error(ggplot2::ggplotGrob(p))
+    expect_false(is.null(cladelab_text_grob(p, "Test")))
+})

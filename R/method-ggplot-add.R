@@ -599,7 +599,7 @@ ggplot_add.cladelab <- function(object, plot, object_name, ...){
                         label=build_text_layer(data=textdata, object=object, params=text_params, layout=layout),
                         image=build_image_layer(data=textdata, object=object, params=image_params),
                         phylopic=build_image_layer(data=textdata, object=object, params=image_params),
-                        shadowtext=build_text_layer(data=textdata, object=object, params=text_params),
+                        shadowtext=build_text_layer(data=textdata, object=object, params=text_params, layout=layout),
                        )
     bar_obj <- list()
     bar_obj$data <- bardata
@@ -932,7 +932,7 @@ ggplot_add.striplab <- function(object, plot, object_name, ...){
                         label = build_text_layer(data=textdata, object=object, params=text_params, layout=layout),
                         image = build_image_layer(data=textdata, object=object, params=image_params),
                         phylopic = build_image_layer(data=textdata, object=object, params=image_params),
-                        shadowtext = build_text_layer(data=textdata, object=object, params=text_params),
+                        shadowtext = build_text_layer(data=textdata, object=object, params=text_params, layout=layout),
                        )
     bar_obj <- list()
     bar_obj$data <- bardata
