@@ -18,6 +18,8 @@
 -->
 
 # ggtree 4.5.2.002
++ `open_tree()`, `layout_fan()` and `ggtree(layout = "fan")` now give the tips the requested `360 - open.angle` span. Small trees used to come out narrower (150 instead of 180 degrees on 6 tips at `open.angle = 180`). Near `open.angle = 0` the span shrinks slightly so the last and first tips stay apart (2026-12-18, Fri)
+
 + `geom_cladelab()` and `geom_striplab()` now pass `layout` to `build_text_layer()` in the `geom = "shadowtext"` branch; the missing argument made every shadowtext clade/strip label fail with `argument "layout" is missing` (breaks `MicrobiotaProcess::ggdiffclade()`) (2026-12-17, Thu)
 
 + new `layout = "crown"` (also `crownize()` and `layout_crown()`) draws a tree on an arch with two horizontal flanks and a semicircular crown; `coord_crown()` keeps labels horizontal on the flanks and radial in the crown and gives `distance()` so straight-edge layers such as `geom_hilight()`, `geom_cladelab()` and `geom_strip()` follow the arch (2026-12-17, Thu)

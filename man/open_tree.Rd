@@ -9,7 +9,9 @@ open_tree(treeview, angle)
 \arguments{
 \item{treeview}{tree view in rectangular/circular layout}
 
-\item{angle}{open the tree at a specific angle}
+\item{angle}{opening angle of the fan in degrees, a single number in
+\verb{[0, 360)}. The tips span about \code{360 - angle} degrees. Near 0 the span
+shrinks slightly so the last and first tips stay apart.}
 }
 \value{
 updated tree view

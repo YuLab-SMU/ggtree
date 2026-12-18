@@ -38,13 +38,71 @@ rotate_tree <- function(treeview, angle) {
     return(treeview)
 }
 
-##' transform a tree in either rectangular or circular layout into the fan layout 
+##' Smooth minimum of `u` and `cap`: a normalized p-norm (power mean) that
+##' maps `u = 1` exactly to `cap`. Higher `p` bends closer to `min(u, cap)`.
+##' Expects `u` in `(0, 1]` and `cap` in `(0, 1)`.
+##' @noRd
+pnorm_smooth_min <- function(u, cap, p) {
+    cap_excess <- expm1(-p * log(cap))
+    u / (1 + cap_excess * u^p)^(1 / p)
+}
+
+##' Widest y gap between adjacent displayed terminals, taken per tree.
+##'
+##' A displayed terminal is a row with a y coordinate and no child that has
+##' one, so a collapsed clade counts as a single terminal.
+##' @noRd
+fan_seam_gap <- function(df) {
+    shown <- !is.na(df$y)
+    id <- if (".id" %in% names(df)) df$.id else rep(1L, nrow(df))
+    node_key <- paste(id, df$node)
+    parent_key <- paste(id, df$parent)[shown & df$parent != df$node]
+    terminal <- shown & !node_key %in% parent_key
+    gaps <- lapply(split(df$y[terminal], id[terminal]),
+                   function(y) diff(sort(y)))
+    max(unlist(gaps))
+}
+
+##' Polar y-axis limits for a fan with the given opening angle.
+##'
+##' `pnorm_smooth_min()` maps the requested span `360 - open.angle` so open
+##' fans nearly match it, while the seam from the last to the first terminal
+##' stays at least as wide as the widest gap between adjacent terminals, and
+##' equals it at `open.angle = 0`. With `p = 24`, fans up to 270 degrees stay
+##' close to the requested span.
+##' @noRd
+fan_y_limits <- function(df, open.angle, p = 24) {
+    if (!is.numeric(open.angle) || length(open.angle) != 1L ||
+        is.na(open.angle) || open.angle < 0 || open.angle >= 360) {
+        stop("Fan opening angle must be a single number in [0, 360).", call. = FALSE)
+    }
+    yrange <- range(df$y, na.rm = TRUE)
+    y_span <- diff(yrange)
+    if (y_span <= 0) {
+        return(c(yrange[1], yrange[1] + 1))
+    }
+    ## scaleClade() can widen some gaps. multiPhylo trees share one polar
+    ## axis, so a smaller tree gets a wider seam.
+    cap <- y_span / (y_span + fan_seam_gap(df))
+    span_frac <- pnorm_smooth_min((360 - open.angle) / 360, cap, p)
+    c(yrange[1], yrange[1] + y_span / span_frac)
+}
+
+##' Compute polar node angles (in degrees) from y-coordinates and y-axis limits.
+##' @noRd
+fan_node_angles <- function(y, y_limits) {
+    360 * (y - y_limits[1]) / diff(y_limits)
+}
+
+##' transform a tree in either rectangular or circular layout into the fan layout
 ##' that opens with a specific angle
 ##'
-##' 
+##'
 ##' @title open_tree
 ##' @param treeview tree view in rectangular/circular layout
-##' @param angle open the tree at a specific angle
+##' @param angle opening angle of the fan in degrees, a single number in
+##' `[0, 360)`. The tips span about `360 - angle` degrees. Near 0 the span
+##' shrinks slightly so the last and first tips stay apart.
 ##' @return updated tree view
 ##' @importFrom ggplot2 scale_y_continuous
 ##' @export
@@ -55,20 +113,17 @@ rotate_tree <- function(treeview, angle) {
 ##' @author Guangchuang Yu
 open_tree <- function(treeview, angle) {
     p <- treeview + layout_circular()
-    ymax <- max(range(p$data$y))
-    p <- p + scale_y_continuous(limits = c(0,
-                                           max(c(ymax * (1+angle/(360-angle)), ymax+1))
-                                           ))
+    y_limits <- fan_y_limits(p$data, angle)
+    ## Keep highlight padding past the first and last tips instead of
+    ## censoring it. Polar coordinates wrap it.
+    p <- p + scale_y_continuous(limits = y_limits, expand = c(0, 0),
+                                oob = scales::oob_keep)
     if ("angle" %in% names(p$data)) {
-        N <- nrow(p$data)
-        idx <- match(1:N, order(p$data$y))
-        NN <- N *(1+angle/(360-angle))
-        angle <- 360/(2+NN) * (1:N+1)
-        angle <- angle[idx]
-        p$data$angle <- angle
+        p$data$angle <- fan_node_angles(p$data$y, y_limits)
     }
     p$plot_env <- build_new_plot_env(p$plot_env)
     assign("layout", "fan", envir = p$plot_env)
+    assign("open.angle", angle, envir = p$plot_env)
     return(p)
 }
 
@@ -122,7 +177,8 @@ layout_inward_circular <- function(xlim = NULL) {
 ##' 
 ##' @title layout_fan
 ##' @rdname tree-layout
-##' @param angle open tree at specific angle
+##' @param angle opening angle of the fan in degrees, a single number in
+##' `[0, 360)`, see [open_tree()]
 ##' @export
 ##' @examples
 ##' tree <- rtree(20)

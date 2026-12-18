@@ -34,7 +34,8 @@ ggtree(
 \item{layout}{one of 'rectangular', 'dendrogram', 'slanted', 'ellipse', 'roundrect',
 'fan', 'circular', 'inward_circular', 'radial', 'equal_angle', 'daylight', 'tree_and_leaf', 'ape' or 'tidy'}
 
-\item{open.angle}{open angle, only for 'fan' layout}
+\item{open.angle}{opening angle of the fan in degrees, a single number in
+\verb{[0, 360)}, only used when \code{layout = "fan"}. See \code{\link[=open_tree]{open_tree()}}}
 
 \item{mrsd}{most recent sampling date}
 

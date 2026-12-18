@@ -21,7 +21,8 @@ layout_dendrogram()
 \arguments{
 \item{xlim}{setting x limits, which will affect the center space of the tree}
 
-\item{angle}{open tree at specific angle}
+\item{angle}{opening angle of the fan in degrees, a single number in
+\verb{[0, 360)}, see \code{\link[=open_tree]{open_tree()}}}
 }
 \description{
 transform circular/fan layout to rectangular layout
