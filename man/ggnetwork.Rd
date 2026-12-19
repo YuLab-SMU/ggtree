@@ -4,47 +4,53 @@
 \alias{ggnetwork}
 \title{Create a ggplot for a phylogenetic network}
 \usage{
-ggnetwork(
-  model,
-  mapping = NULL,
-  layout = "rectangular",
-  branch.length = "length",
-  ...
-)
+ggnetwork(model, mapping = NULL, layout = NULL, branch.length = "length", ...)
 }
 \arguments{
-\item{model}{an explicit \code{tidytree::tidynetwork} object. Split networks are
-rejected by \code{treelayout::network_layout()}.}
+\item{model}{an explicit or split \code{tidytree::tidynetwork} object.}
 
 \item{mapping}{aesthetic mapping; merged with the default \code{aes(x, y)}.}
 
-\item{layout}{layout name. Only \code{"rectangular"} is supported for networks.}
+\item{layout}{layout name. \code{NULL} (the default) resolves to \code{"rectangular"}
+for explicit networks and \code{"equal_angle"} for split networks. Explicit
+networks accept \code{"rectangular"} or \code{"slanted"}; split networks accept
+only \code{"equal_angle"}. In the slanted layout the backbone branches are
+drawn as straight segments; the default hybrid-minor edges are then
+straight as well (\code{curvature = 0}), otherwise they are drawn with
+\code{curvature = 0.2}.}
 
 \item{branch.length}{either \code{"length"} (default) or \code{"none"} (cladogram).}
 
 \item{...}{further arguments passed to \code{treelayout::network_layout()}, e.g.
-\code{ladderize} or \code{right}.}
+\code{ladderize} or \code{right} (explicit networks only).}
 }
 \value{
 a ggplot object of class \code{"ggnetwork"} that still inherits from
 \code{"ggplot"}, so ggtree geoms and \code{ggplot2::ggplot_build()} work as usual.
 }
 \description{
-\code{ggnetwork()} lays out an explicit \code{tidytree::tidynetwork} with
-\code{treelayout::network_layout()} and returns a buildable ggplot. The backbone
-(all \code{tree} and \code{hybrid_major} edges) is drawn with \code{\link[=geom_tree]{geom_tree()}} in the
-rectangular layout; the geometry-only \code{hybrid_minor} edges are drawn as
-curved links by \code{geom_hybrid_edge()}.
+\code{ggnetwork()} lays out an explicit or split \code{tidytree::tidynetwork} with
+\code{treelayout::network_layout()} and returns a buildable ggplot.
 }
 \details{
+For an explicit network the backbone (all \code{tree} and \code{hybrid_major} edges) is
+drawn with \code{\link[=geom_tree]{geom_tree()}} in the rectangular or slanted layout; the
+geometry-only \code{hybrid_minor} edges are drawn as curved links by
+\code{geom_hybrid_edge()}.
+
+For a split network all edges are drawn as straight segments by
+\code{\link[=geom_split_edge]{geom_split_edge()}} with a fixed aspect ratio (\code{ggplot2::coord_fixed()}),
+using the equal-angle layout.
+
 The node coordinates are the plot data and the edge geometry table is stored
-on the plot, so \code{geom_hybrid_edge()} can be added again later (for example to
-restyle the reticulation edges) without supplying \code{data}.
+on the plot, so \code{\link[=geom_hybrid_edge]{geom_hybrid_edge()}} or \code{\link[=geom_split_edge]{geom_split_edge()}} can be added
+again later (for example to restyle the edges) without supplying \code{data}.
 }
 \examples{
 \dontrun{
 p <- ggnetwork(net)
 p + geom_tiplab()
 p + geom_hybrid_edge(colour = "red", curvature = 0.3)
+p_split + geom_split_edge(colour = "red")
 }
 }

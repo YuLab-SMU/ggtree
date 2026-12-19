@@ -17,7 +17,10 @@
 
 -->
 
-# ggtree 4.5.2.005
+# ggtree 4.5.2.006
++ `ggnetwork()` now supports `layout = "slanted"` for explicit networks: straight backbone connections and straight (curvature 0) hybrid-minor edges by default (2026-12-19, Sat)
++ `ggnetwork()` now plots split `tidytree::tidynetwork` objects using the equal-angle layout, `geom_split_edge()` and `coord_fixed()`; `geom_split_edge()` draws and restyles split edges from the stored edge table (2026-12-19, Sat)
++ `geom_tiplab()` labels rotate outwards on split networks because the split layout now provides a tip's neighbour as its `parent` (2026-12-19, Sat)
 + `ggnetwork()` plots explicit `tidytree::tidynetwork` objects using `treelayout::network_layout()`, with the backbone drawn by `geom_tree()` and `hybrid_minor` edges drawn as curves (2026-12-19, Sat)
 + `geom_hybrid_edge()` draws `hybrid_minor` edges from the edge table stored on a `ggnetwork()` plot (or an explicit edge geometry table) and can be restyled with normal ggplot2 aesthetics (2026-12-19, Sat)
 + `open_tree()`, `layout_fan()` and `ggtree(layout = "fan")` now give the tips the requested `360 - open.angle` span. Small trees used to come out narrower (150 instead of 180 degrees on 6 tips at `open.angle = 180`). The opening is never narrower than the widest gap between adjacent displayed terminals (for an ordinary n-tip tree, `360/n` degrees), so a smaller requested opening is widened to that minimum and the first and last tips stay apart (2026-12-19, Sat)
