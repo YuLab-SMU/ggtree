@@ -101,8 +101,10 @@ fan_node_angles <- function(y, y_limits) {
 ##' @title open_tree
 ##' @param treeview tree view in rectangular/circular layout
 ##' @param angle opening angle of the fan in degrees, a single number in
-##' `[0, 360)`. The tips span about `360 - angle` degrees. Near 0 the span
-##' shrinks slightly so the last and first tips stay apart.
+##' `[0, 360)`. The tips span about `360 - angle` degrees. The opening is
+##' never narrower than the widest gap between adjacent displayed terminals
+##' (for an ordinary n-tip tree, `360/n` degrees), so a smaller opening is
+##' widened to that minimum and the first and last tips stay apart.
 ##' @return updated tree view
 ##' @importFrom ggplot2 scale_y_continuous
 ##' @export
@@ -178,7 +180,8 @@ layout_inward_circular <- function(xlim = NULL) {
 ##' @title layout_fan
 ##' @rdname tree-layout
 ##' @param angle opening angle of the fan in degrees, a single number in
-##' `[0, 360)`, see [open_tree()]
+##' `[0, 360)`. See [open_tree()] for how the opening is bounded by the widest
+##' gap between adjacent tips.
 ##' @export
 ##' @examples
 ##' tree <- rtree(20)

@@ -10,8 +10,10 @@ open_tree(treeview, angle)
 \item{treeview}{tree view in rectangular/circular layout}
 
 \item{angle}{opening angle of the fan in degrees, a single number in
-\verb{[0, 360)}. The tips span about \code{360 - angle} degrees. Near 0 the span
-shrinks slightly so the last and first tips stay apart.}
+\verb{[0, 360)}. The tips span about \code{360 - angle} degrees. The opening is
+never narrower than the widest gap between adjacent displayed terminals
+(for an ordinary n-tip tree, \code{360/n} degrees), so a smaller opening is
+widened to that minimum and the first and last tips stay apart.}
 }
 \value{
 updated tree view

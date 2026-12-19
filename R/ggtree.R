@@ -5,7 +5,8 @@
 ##' @inheritParams geom_tree
 ##' @param tr phylo object
 ##' @param open.angle opening angle of the fan in degrees, a single number in
-##' `[0, 360)`, only used when `layout = "fan"`. See [open_tree()]
+##' `[0, 360)`, only used when `layout = "fan"`. See [open_tree()] for how the
+##' opening is bounded by the widest gap between adjacent tips.
 ##' @param mrsd most recent sampling date
 ##' @param as.Date logical whether using Date class in time tree
 ##' @param yscale y scale

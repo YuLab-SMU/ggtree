@@ -31,3 +31,19 @@ test_that("rotate() leaves circular angles on the full turn", {
     r <- rotate(p, 5)
     expect_true(max(r$data$angle, na.rm = TRUE) > 180)
 })
+
+## open.angle = 0 is the default for layout = "fan" and now enters the same
+## recomputation branch as a positive opening angle.
+test_that("rotate() keeps fan angles aligned at open.angle = 0", {
+    tr <- ape::read.tree(text = "(((A:1,B:1):1,(C:1,D:1):1):1,((E:1,F:1):1,G:1):1);")
+    p <- ggtree(tr, layout = "fan")
+    lim <- p$scales$get_scales("y")$limits
+
+    r <- rotate(p, 9)
+
+    expect_identical(get_layout(r), "fan")
+    tips <- r$data[r$data$isTip, ]
+    expect_equal(tips$angle,
+                 360 * (tips$y - lim[1]) / diff(lim),
+                 tolerance = 1e-9)
+})
