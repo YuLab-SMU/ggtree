@@ -10,28 +10,26 @@
 
 
 #' @export
-print.ggtree <- function(x, ...) {
-    # use NextMethod() or strip class to avoid infinite recursion
-    class(x) <- setdiff(class(x), "ggtree")
-    
+print.ggtree <- function(x, newpage = is.null(vp), vp = NULL, ...) {
     interactive <- is_ggtree_interactive()
-    
-    if (!.check_interactive_attr(x) && interactive){
+
+    if (!.check_interactive_attr(x) && interactive) {
         cli::cli_warn(c("Interactive visualization of ggtree requires specific interactive attributes,",
                         "such as {.var tooltip}, {.var onclick}, or {.var data_id}; without them,",
                         "no interactive features will be available!"))
     }
-    
+
     if (interactive) {
+        # strip the class to avoid infinite recursion when printing the widget
+        class(x) <- setdiff(class(x), "ggtree")
         x <- girafe_tree(x)
-    } 
-    
-    # If running in knitr (Quarto), delegate to knit_print
-    if (isTRUE(getOption('knitr.in.progress'))) {
-        return(knitr::knit_print(x, ...))
+        if (isTRUE(getOption('knitr.in.progress'))) {
+            return(knitr::knit_print(x, ...))
+        }
+        return(print(x, ...))
     }
 
-  print(x, ...)
+    .ggtree_print(x, newpage = newpage, vp = vp)
 }
 
 #' @importFrom ggiraph girafe

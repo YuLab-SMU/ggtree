@@ -17,6 +17,10 @@
 
 -->
 
+# ggtree 4.5.2.003
++ `ggplot_build()` caches the built plot in the plot's environment while the data, layers, scales, theme, coordinates, facets, labels and guides are unchanged, and rebuilds a newly appended layer of an otherwise unchanged plot without rebuilding the existing layers (2026-12-17, Thu)
++ `print.ggtree()` reuses the cached build and, for the same device and size, the cached gtable, so repeated `print()`/`ggsave()` of the same plot skips the rebuild (2026-12-17, Thu)
+
 # ggtree 4.5.2.002
 + `open_tree()`, `layout_fan()` and `ggtree(layout = "fan")` now give the tips the requested `360 - open.angle` span. Small trees used to come out narrower (150 instead of 180 degrees on 6 tips at `open.angle = 180`). Near `open.angle = 0` the span shrinks slightly so the last and first tips stay apart (2026-12-18, Fri)
 
