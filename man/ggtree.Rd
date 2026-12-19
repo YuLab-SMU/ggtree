@@ -35,8 +35,8 @@ ggtree(
 'fan', 'circular', 'inward_circular', 'radial', 'equal_angle', 'daylight', 'tree_and_leaf', 'ape' or 'tidy'}
 
 \item{open.angle}{opening angle of the fan in degrees, a single number in
-\verb{[0, 360)}, only used when \code{layout = "fan"}. See \code{\link[=open_tree]{open_tree()}}
-for how the opening is bounded by the widest gap between adjacent tips.}
+\verb{[0, 360)}, only used when \code{layout = "fan"}. See \code{\link[=open_tree]{open_tree()}} for how the
+opening is bounded by the widest gap between adjacent tips.}
 
 \item{mrsd}{most recent sampling date}
 

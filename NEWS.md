@@ -17,7 +17,9 @@
 
 -->
 
-# ggtree 4.5.2.004
+# ggtree 4.5.2.005
++ `ggnetwork()` plots explicit `tidytree::tidynetwork` objects using `treelayout::network_layout()`, with the backbone drawn by `geom_tree()` and `hybrid_minor` edges drawn as curves (2026-12-19, Sat)
++ `geom_hybrid_edge()` draws `hybrid_minor` edges from the edge table stored on a `ggnetwork()` plot (or an explicit edge geometry table) and can be restyled with normal ggplot2 aesthetics (2026-12-19, Sat)
 + `open_tree()`, `layout_fan()` and `ggtree(layout = "fan")` now give the tips the requested `360 - open.angle` span. Small trees used to come out narrower (150 instead of 180 degrees on 6 tips at `open.angle = 180`). The opening is never narrower than the widest gap between adjacent displayed terminals (for an ordinary n-tip tree, `360/n` degrees), so a smaller requested opening is widened to that minimum and the first and last tips stay apart (2026-12-19, Sat)
 + `ggplot_build()` caches the built plot in the plot's environment while the data, layers, scales, theme, coordinates, facets, labels and guides are unchanged, and rebuilds a newly appended layer of an otherwise unchanged plot without rebuilding the existing layers (2026-12-17, Thu)
 + `print.ggtree()` reuses the cached build and, for the same device and size, the cached gtable, so repeated `print()`/`ggsave()` of the same plot skips the rebuild (2026-12-17, Thu)
