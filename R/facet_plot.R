@@ -18,6 +18,12 @@
 ##' @param data data to plot by 'geom', first column should be matched with tip label of tree
 ##' @param geom geom function to plot the data
 ##' @param panel panel name for plot of input data
+##' @param align one of `"y"` (default) or `"x"`. `"y"` aligns the data panel
+##'   to the tree tips (same y, free x), which is the classic `facet_plot()`
+##'   behaviour. `"x"` shares the x axis with the tree panel (free y) and stacks
+##'   the panel below the tree, which suits a time-series or any other data that
+##'   is on the same x scale as a time-scaled tree. In `"x"` mode `data` is used
+##'   as is and is not rearranged by the tree.
 ##' @param ... additional parameters for 'geom'
 ##' @return ggplot object
 ##' @examples
@@ -30,18 +36,19 @@
 ##' @references G Yu, TTY Lam, H Zhu, Y Guan (2018). Two methods for mapping and visualizing associated data
 ##' on phylogeny using ggtree. Molecular Biology and Evolution, 35(2):3041-3043.
 ##' <https://doi.org/10.1093/molbev/msy194>
-facet_plot <- function(p, mapping=NULL, data, geom, panel, ...) {
+facet_plot <- function(p, mapping=NULL, data, geom, panel, ..., align = c("y", "x")) {
     p + geom_facet(panel = panel, data = data,
-                   geom = geom, mapping = mapping, ...)
+                   geom = geom, mapping = mapping, ..., align = align)
 }
 
 ##' @rdname facet-plot
 ##' @export
-geom_facet <- function(mapping=NULL, data, geom, panel, ...) {
+geom_facet <- function(mapping=NULL, data, geom, panel, ..., align = c("y", "x")) {
+    align <- match.arg(align)
     params <- list(...)
     structure(list(panel = panel, data = data,
                    geom = geom, mapping = mapping,
-                   params = params), class = 'facet_plot')
+                   params = params, align = align), class = 'facet_plot')
 }
 
 
@@ -80,4 +87,3 @@ facet_data <- function(tree_view, panel) {
         return(res[[1]])
     return(res)
 }
-

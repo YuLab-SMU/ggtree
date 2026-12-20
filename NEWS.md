@@ -17,7 +17,8 @@
 
 -->
 
-# ggtree 4.5.2.006
+# ggtree 4.5.2.007
++ `facet_plot()` and `geom_facet()` gain `align = "x"` to stack an annotation panel below the tree sharing its x axis (useful for time series on a time-scaled tree); `align = "y"` keeps the classic tip-aligned panel (2026-12-20, Sun)
 + `ggnetwork()` now supports `layout = "slanted"` for explicit networks: straight backbone connections and straight (curvature 0) hybrid-minor edges by default (2026-12-19, Sat)
 + `ggnetwork()` now plots split `tidytree::tidynetwork` objects using the equal-angle layout, `geom_split_edge()` and `coord_fixed()`; `geom_split_edge()` draws and restyles split edges from the stored edge table (2026-12-19, Sat)
 + `geom_tiplab()` labels rotate outwards on split networks because the split layout now provides a tip's neighbour as its `parent` (2026-12-19, Sat)

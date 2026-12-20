@@ -81,7 +81,8 @@ panel_col_levels <- function(p) {
 
 ##' @importFrom ggplot2 facet_grid vars
 ##' @importFrom rlang .data
-add_panel <- function(p, panel) {
+add_panel <- function(p, panel, align = c("y", "x")) {
+    align <- match.arg(align)
     df <- p$data
     if (is.null(df[[".panel"]])) {
         df[[".panel"]] <- factor("Tree")
@@ -89,9 +90,14 @@ add_panel <- function(p, panel) {
     levels(df$.panel) %<>% c(., panel)
     p$data <- df
     p <- .add_panel_for_another_layers(p, panel)
-    #p + facet_grid(.~.panel, scales="free_x")
-    p + facet_grid(cols=vars(factor(.data$.panel, levels=levels(df$.panel))),
-                   scales="free_x")
+    if (align == "y") {
+        #p + facet_grid(.~.panel, scales="free_x")
+        p + facet_grid(cols=vars(factor(.data$.panel, levels=levels(df$.panel))),
+                       scales="free_x")
+    } else {
+        p + facet_grid(rows=vars(factor(.data$.panel, levels=levels(df$.panel))),
+                       scales="free_y")
+    }
 }
 
 
@@ -118,5 +124,4 @@ add_panel <- function(p, panel) {
     }
     return(p)
 }
-
 

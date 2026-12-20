@@ -5,9 +5,9 @@
 \alias{geom_facet}
 \title{facet_plot}
 \usage{
-facet_plot(p, mapping = NULL, data, geom, panel, ...)
+facet_plot(p, mapping = NULL, data, geom, panel, ..., align = c("y", "x"))
 
-geom_facet(mapping = NULL, data, geom, panel, ...)
+geom_facet(mapping = NULL, data, geom, panel, ..., align = c("y", "x"))
 }
 \arguments{
 \item{p}{tree view}
@@ -21,6 +21,13 @@ geom_facet(mapping = NULL, data, geom, panel, ...)
 \item{panel}{panel name for plot of input data}
 
 \item{...}{additional parameters for 'geom'}
+
+\item{align}{one of \code{"y"} (default) or \code{"x"}. \code{"y"} aligns the data panel
+to the tree tips (same y, free x), which is the classic \code{facet_plot()}
+behaviour. \code{"x"} shares the x axis with the tree panel (free y) and stacks
+the panel below the tree, which suits a time-series or any other data that
+is on the same x scale as a time-scaled tree. In \code{"x"} mode \code{data} is used
+as is and is not rearranged by the tree.}
 }
 \value{
 ggplot object

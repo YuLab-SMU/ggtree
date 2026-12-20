@@ -304,8 +304,21 @@ ggplot_add.tree_inset <- function(object, plot, object_name, ...) {
 ##' @method ggplot_add facet_plot
 ##' @export
 ggplot_add.facet_plot <- function(object, plot, object_name, ...) {
-    plot <- add_panel(plot, object$panel)
-    df <- plot %+>% object$data
+    align <- if (is.null(object$align)) "y" else object$align
+    plot <- add_panel(plot, object$panel, align = align)
+    if (align == "x") {
+        df <- object$data
+        if (is.function(df)) {
+            df <- df(plot$data)
+        }
+        if (!is.data.frame(df)) {
+            stop("Data function must return a data.frame")
+        }
+        df <- as.data.frame(df)
+        df[[".panel"]] <- factor(object$panel, levels = levels(plot$data$.panel))
+    } else {
+        df <- plot %+>% object$data
+    }
     params <- c(list(data = df, mapping = object$mapping),
                 object$params)
     obj <- do.call(object$geom, params)
@@ -1074,6 +1087,5 @@ ggplot_add.taxalink <- function(object, plot, object_name, ...){
     }
     ggplot_add(obj, plot, object_name, ...)
 }
-
 
 
