@@ -31,9 +31,9 @@ inset(
 \arguments{
 \item{insets}{a list of ggplot objects, named by node number}
 
-\item{width}{width of the inset, relative to the range of x-axis, defaults to .1}
+\item{width}{width of the inset as a fraction of the panel width, defaults to .1}
 
-\item{height}{height of the inset, relative to the range of y-axis, defaults to .1}
+\item{height}{height of the inset as a fraction of the panel height, defaults to .1}
 
 \item{hjust}{adjust the horizontal position of the charts, charts will go left if hjust > 0}
 
@@ -60,9 +60,10 @@ kind of charts or hybrid of of these charts.
 add subplots as insets in a tree
 }
 \details{
-Circular, fan, and radial trees use the optional ggpp package to
-position insets in transformed coordinates. For these layouts, width
-and height are fractions of the panel width and height.
+Insets are drawn with \code{ggpp::geom_plot()}, which works in
+Cartesian and polar (circular, fan, radial) layouts. The optional ggpp
+package must be installed. In faceted plots the inset is drawn only in
+the \code{Tree} panel when the plot data has a \code{.panel} column.
 }
 \references{
 For demonstration of this function, please refer to chapter 8.3 of

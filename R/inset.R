@@ -5,17 +5,18 @@
 ##' @title geom_inset
 ##' @rdname inset
 ##' @param insets a list of ggplot objects, named by node number
-##' @param width width of the inset, relative to the range of x-axis, defaults to .1
-##' @param height height of the inset, relative to the range of y-axis, defaults to .1
+##' @param width width of the inset as a fraction of the panel width, defaults to .1
+##' @param height height of the inset as a fraction of the panel height, defaults to .1
 ##' @param hjust adjust the horizontal position of the charts, charts will go left if hjust > 0
 ##' @param vjust adjust the vertical position of the charts, charts will go down if vjust > 0
 ##' @param x the position where users want to place the charts, one of 'node' (default) and 'branch'
 ##' @param reverse_x whether to reverse x axis of the charts by 'ggplot2::scale_x_reverse', defaults to 'FALSE'
 ##' @param reverse_y whether to reverse y axis of the charts by 'ggplot2::scale_y_reverse', defaults to 'FALSE'
 ##' @return inset layer
-##' @details Circular, fan, and radial trees use the optional ggpp package to
-##'   position insets in transformed coordinates. For these layouts, width
-##'   and height are fractions of the panel width and height.
+##' @details Insets are drawn with \code{ggpp::geom_plot()}, which works in
+##'   Cartesian and polar (circular, fan, radial) layouts. The optional ggpp
+##'   package must be installed. In faceted plots the inset is drawn only in
+##'   the \code{Tree} panel when the plot data has a \code{.panel} column.
 ##' @export
 ##' @author Guangchuang Yu
 ##' @references
@@ -48,6 +49,10 @@ inset <- function(tree_view, insets, width, height, hjust=0, vjust=0,
     if(height < 0 || height > 1)
         stop("height should be in range of (0,1)")
 
+    if (!requireNamespace("ggpp", quietly = TRUE)) {
+        stop("Install ggpp to draw tree insets.", call. = FALSE)
+    }
+
     df <- tree_view$data[as.numeric(names(insets)),]
     x <- match.arg(x, c("node", "branch", "edge"))
 
@@ -65,29 +70,20 @@ inset <- function(tree_view, insets, width, height, hjust=0, vjust=0,
     if (reverse_y)
         yy <- -yy
 
-    if (!inherits(tree_view$coordinates, "CoordCartesian")) {
-        if (!requireNamespace("ggpp", quietly = TRUE)) {
-            stop("Install ggpp to draw tree insets in non-Cartesian coordinates.",
-                 call. = FALSE)
-        }
-        plot_data <- data.frame(x = xx, y = yy)
-        plot_data$subplot <- unname(insets)
-        return(tree_view + ggpp::geom_plot(
-            data = plot_data, mapping = ggplot2::aes(x = .data$x, y = .data$y, label = .data$subplot),
-            vp.width = width, vp.height = height, inherit.aes = FALSE
-        ))
+    plot_data <- data.frame(x = xx, y = yy)
+    plot_data$label <- unname(insets)
+    if (".panel" %in% colnames(tree_view$data)) {
+        plot_data$.panel <- factor("Tree", levels = levels(tree_view$data$.panel))
     }
-
-    width <- width * diff(range(tree_view$data$x, na.rm = TRUE))
-    height <- height * diff(range(tree_view$data$y, na.rm = TRUE))
-
-    geom_subview <- get_fun_from_pkg("ggimage", "geom_subview")
-
-    tree_view + geom_subview(subview = insets,
-                            width = width,
-                            height = height,
-                            x = xx,
-                            y = yy)
+    tree_view + ggpp::geom_plot(
+        data = plot_data,
+        mapping = ggplot2::aes(x = .data$x, y = .data$y, label = .data$label),
+        vp.width = width,
+        vp.height = height,
+        hjust = 0.5,
+        vjust = 0.5,
+        inherit.aes = FALSE
+    )
 }
 
 ##' generate a list of bar charts for results of ancestral state reconstruction
@@ -160,4 +156,3 @@ ggpie <- function(data, y, fill, color, alpha=1, outline.color="transparent", ou
     }
     return(p)
 }
-
