@@ -218,7 +218,16 @@ ggtree <- function(tr,
                         "linkage", "pvclust", "dendro", "hkmeans", "hdbscan",
                         "bclust", "ClusterExperiment", "genoMatriXeR",
                         "multiLocalZScore")
-    bl_scale <- if (inherits(tr, hclust_classes) &&
+    ## treeio::as.treedata.hclust() keeps the hclust height convention and
+    ## records it on the phylo; a treedata converted from an hclust-like
+    ## object must honour that record just like the original object.
+    tr_bl_scale <- if (is(tr, "treedata")) {
+        attr(tr@phylo, "bl_scale")
+    } else {
+        attr(tr, "bl_scale")
+    }
+    bl_scale <- if ((inherits(tr, hclust_classes) ||
+                     identical(tr_bl_scale, "hclust_height")) &&
                     identical(branch.length, "branch.length")) {
         "hclust_height"
     } else {

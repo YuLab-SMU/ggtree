@@ -24,3 +24,12 @@ test_that("dendrogram distances are unchanged for hclust and plain trees", {
     labels <- labels[!is.na(labels)]
     expect_false(any(grepl("^20[0-9]{2}$", labels)))
 })
+
+test_that("a treedata converted from hclust keeps the hclust height convention", {
+    hc <- stats::hclust(stats::dist(matrix(1:20, ncol = 2)))
+    td <- treeio::as.treedata(hc)
+    p <- ggtree(td, layout = "dendrogram", ladderize = FALSE)
+    expect_equal(attr(p, "meta")$bl_scale, "hclust_height")
+    expect_equal(sort(as.phylo(p)$edge.length),
+                 sort(ape::as.phylo(hc)$edge.length))
+})
