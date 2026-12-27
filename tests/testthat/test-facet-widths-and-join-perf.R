@@ -1,0 +1,182 @@
+library(ggplot2)
+library(ggtree)
+
+measure_pdf_panel_widths <- function(p) {
+    tf <- tempfile(fileext = ".pdf")
+    grDevices::pdf(tf, width = 9, height = 5)
+    on.exit({
+        grDevices::dev.off()
+        unlink(tf)
+    }, add = TRUE)
+    grid::grid.newpage()
+    grid::grid.draw(ggplot2::ggplotGrob(p))
+    grid::grid.force()
+    vp <- grid::grid.ls(viewports = TRUE, grobs = FALSE, print = FALSE)
+    idx <- which(grepl("^panel-[0-9]+-[0-9]+\\.", vp$name))
+    res <- lapply(idx, function(k) {
+        grid::downViewport(grid::vpPath(sub("^ROOT::", "", vp$vpPath[k]), vp$name[k]))
+        w <- grid::convertWidth(grid::unit(1, "npc"), "mm", valueOnly = TRUE)
+        grid::upViewport(0)
+        data.frame(name = vp$name[k], w = w, stringsAsFactors = FALSE)
+    })
+    out <- do.call(rbind, res)
+    out <- out[!duplicated(out$name), , drop = FALSE]
+    col_id <- as.integer(sub("^panel-([0-9]+)-.*$", "\\1", out$name))
+    out$w[order(col_id)]
+}
+
+test_that("facet_widths sets exact physical column ratios under ggplot2 4.0 (#685)", {
+    testthat::skip_if_not_installed("ggplotify")
+
+    set.seed(123)
+    tr <- ape::rtree(15)
+    p <- ggtree(tr, branch.length = "none")
+    d_bar <- data.frame(
+        id = rep(tr$tip.label, 2),
+        grp = rep(c("A", "B"), each = 15),
+        val = stats::runif(30)
+    )
+    d_dot <- data.frame(id = tr$tip.label, fc = stats::rnorm(15))
+
+    p3 <- p +
+        geom_facet(panel = "bar", data = d_bar, geom = geom_col,
+                   mapping = aes(x = val, fill = grp), orientation = "y") +
+        geom_facet(panel = "dot", data = d_dot, geom = geom_point,
+                   mapping = aes(x = fc))
+
+    ## Unnamed vector
+    fw_unnamed <- facet_widths(p3, widths = c(1, 2.5, 0.8))
+    w_u <- suppressWarnings(measure_pdf_panel_widths(fw_unnamed))
+    expect_equal(w_u / w_u[1L], c(1, 2.5, 0.8), tolerance = 1e-3)
+
+    ## Named vector (partial & reordered)
+    fw_named <- facet_widths(p3, widths = c(dot = 0.6, bar = 2.2))
+    w_n <- suppressWarnings(measure_pdf_panel_widths(fw_named))
+    expect_equal(w_n / w_n[1L], c(1.0, 2.2, 0.6), tolerance = 1e-3)
+
+    ## Plain ggplot with facet_wrap and multi-row facet_grid
+    df_plain <- data.frame(
+        x = 1:12, y = 1:12,
+        col_g = rep(c("C1", "C2", "C3"), 4),
+        row_g = rep(c("R1", "R2"), each = 6)
+    )
+    p_grid <- ggplot(df_plain, aes(x, y)) + geom_point() + facet_grid(row_g ~ col_g)
+    fw_grid <- facet_widths(p_grid, c(C1 = 1, C2 = 3, C3 = 1.5))
+    w_g <- measure_pdf_panel_widths(fw_grid)
+    ## 2 rows x 3 cols -> unique widths per col follow 1 : 3 : 1.5
+    expect_equal(w_g[c(1, 3, 5)] / w_g[1L], c(1, 3, 1.5), tolerance = 1e-3)
+
+    ## Validation errors on invalid widths
+    expect_error(facet_widths(p3, c(1, 2)), "must match the number of facet columns")
+    expect_error(facet_widths(p3, c(1, -1, 1)), "positive finite")
+})
+
+test_that("facet_labeller preserves align = 'x' row orientation and facet_data handles 1-col panels", {
+    tr <- ape::rtree(10)
+    p <- ggtree(tr)
+    d_x <- data.frame(x = seq(0, 1, length.out = 12), rate = seq(1, 12))
+
+    px <- p + geom_facet(panel = "Rate", data = d_x, geom = geom_line,
+                         mapping = aes(x = x, y = rate), align = "x")
+    px_lbl <- facet_labeller(px, c(Tree = "Phylogeny", Rate = "Rate Series"))
+    bx <- ggplot_build(px_lbl)
+
+    expect_equal(as.integer(bx$layout$layout$ROW), c(1L, 2L))
+    expect_equal(as.integer(bx$layout$layout$COL), c(1L, 1L))
+
+    ## `x` is shared with `p$data`, leaving only 1 extra column (`rate`) in `facet_data()`
+    fd <- facet_data(px, "Rate")
+    expect_s3_class(fd, "data.frame")
+    expect_equal(nrow(fd), 12L)
+    expect_equal(fd$rate, 1:12)
+})
+
+test_that("add_panel supports multi-layer same-panel stacking and does not mutate base plot layers", {
+    tr <- ape::rtree(8)
+    p0 <- ggtree(tr) + xlim_tree(4)
+    d <- data.frame(id = tr$tip.label, score = seq_len(8))
+
+    ## Two layers targeting the same panel "Score"
+    p_two <- p0 +
+        geom_facet(panel = "Score", data = d, geom = geom_col,
+                   mapping = aes(x = score), orientation = "y") +
+        geom_facet(panel = "Score", data = d, geom = geom_point,
+                   mapping = aes(x = score))
+    expect_equal(levels(p_two$data$.panel), c("Tree", "Score"))
+    expect_error(suppressWarnings(ggplot_build(p_two)), NA)
+
+    ## Base plot p0 was not mutated in place and can be reused safely
+    expect_false(".panel" %in% names(p0$data))
+    p_reuse <- p0 + geom_facet(panel = "Score", data = d, geom = geom_point,
+                               mapping = aes(x = score))
+    expect_equal(levels(p_reuse$data$.panel), c("Tree", "Score"))
+})
+
+test_that("%+>% excludes NA internal-node matches, works standalone, and matches merge() on valid keys", {
+    set.seed(42)
+    tr <- ape::rtree(20)
+    p <- ggtree(tr)
+
+    ## Standalone call before add_panel() + NA IDs in metadata
+    ann_na <- rbind(
+        data.frame(id = tr$tip.label[1:12], val = rnorm(12), grp = rep(c("X", "Y"), 6)),
+        data.frame(id = c(NA_character_, NA_character_), val = c(99, 100), grp = c("X", "Y"))
+    )
+    res_standalone <- p %+>% ann_na
+    expect_equal(nrow(res_standalone), 12L)
+    expect_true(all(res_standalone$isTip))
+    expect_false(any(res_standalone$val >= 99))
+
+    ## 1-to-many join equivalence against non-NA base::merge
+    p_fac <- ggtree:::add_panel(p, "Trait")
+    ann_multi <- data.frame(
+        id = rep(sample(tr$tip.label, 15), each = 6),
+        cond = rep(paste0("C", 1:6), 15),
+        v = rnorm(90),
+        stringsAsFactors = FALSE
+    )
+    got <- p_fac %+>% ann_multi
+
+    df_tree <- as.data.frame(p_fac$data)
+    df_tips <- df_tree[!is.na(df_tree$label), setdiff(names(df_tree), c("node", "parent", "x", "branch", "angle"))]
+    ref <- merge(df_tips, ann_multi, by.x = "label", by.y = 1)
+    ref$.panel <- factor("Trait", levels = c("Tree", "Trait"))
+    ref <- ref[order(ref$y), ]
+    rownames(ref) <- NULL
+    rownames(got) <- NULL
+
+    ## Within equal `y` (6 rows per tip), order by `cond` to compare deterministically
+    got_ord <- got[order(got$y, got$cond), ]
+    ref_ord <- ref[order(ref$y, ref$cond), ]
+    rownames(got_ord) <- NULL
+    rownames(ref_ord) <- NULL
+    expect_equal(got_ord, ref_ord)
+})
+
+test_that("vectorized gheatmap preserves tile geometry, collapsed-clade rows, and missing-tip NA fill", {
+    set.seed(11)
+    tr <- ape::rtree(12)
+    p <- ggtree(tr)
+
+    ## Matrix with 2 missing tips and custom column levels
+    mat <- matrix(rnorm(30), nrow = 10, ncol = 3,
+                  dimnames = list(tr$tip.label[1:10], c("M1", "M2", "M3")))
+    p_hm <- expect_warning(
+        gheatmap(p, mat, colnames_level = c("M3", "M1", "M2")),
+        "missing from `data` row names"
+    )
+    tile_df <- p_hm$layers[[3]]$data
+    expect_equal(nrow(tile_df), 12L * 3L)
+    expect_equal(levels(tile_df$variable), c("M3", "M1", "M2"))
+    expect_equal(sum(is.na(tile_df$value)), 2L * 3L)
+
+    ## Character data.frame with empty string "" converted to NA
+    df_chr <- data.frame(
+        c1 = c("high", "", rep("low", 10)),
+        c2 = rep("mid", 12),
+        row.names = tr$tip.label,
+        stringsAsFactors = FALSE
+    )
+    p_chr <- gheatmap(p, df_chr)
+    expect_true(anyNA(p_chr$layers[[3]]$data$value))
+})

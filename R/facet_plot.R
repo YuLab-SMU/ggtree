@@ -66,24 +66,35 @@ geom_facet <- function(mapping=NULL, data, geom, panel, ..., align = c("y", "x")
 ##' <https://doi.org/10.1093/molbev/msy194>
 facet_data <- function(tree_view, panel) {
     n <- length(tree_view$layers)
-    j <- which(vapply(1:n, function(i) {
+    if (n == 0L) {
+        return(list())
+    }
+    j <- which(vapply(seq_len(n), function(i) {
         d <- tree_view$layers[[i]]$data
-        if(is.null(d$.panel))
-            return(FALSE)
-        d$.panel[1] == panel
+        is.data.frame(d) &&
+            !is.null(d$.panel) &&
+            nrow(d) > 0L &&
+            !is.na(d$.panel[1L]) &&
+            as.character(d$.panel[1L]) == panel
     }, logical(1)))
 
     d <- tree_view$data
-    res <- lapply(j, function(i) {        
+    res <- lapply(j, function(i) {
         d2 <- tree_view$layers[[i]]$data
 
         lb <- which(names(d2) == 'label')
         v <- which(!names(d2) %in% names(d))
 
-        d2 <- d2[,c(lb, v)]
-        d2[order(rownames(d2)),]
+        d2 <- d2[, c(lb, v), drop = FALSE]
+        rn <- rownames(d2)
+        rn_num <- suppressWarnings(as.integer(rn))
+        if (!anyNA(rn_num)) {
+            d2[order(rn_num), , drop = FALSE]
+        } else {
+            d2[order(rn), , drop = FALSE]
+        }
     })
-    if (length(j) == 1)
-        return(res[[1]])
+    if (length(j) == 1L)
+        return(res[[1L]])
     return(res)
 }

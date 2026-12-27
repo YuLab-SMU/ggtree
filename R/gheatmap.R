@@ -63,23 +63,22 @@ gheatmap <- function(p, data, offset=0, width=1, low="green", high="red", color=
     ## (the latter is extracted only when the input data has data on collapsed
     ## internal nodes)
     df <- p$data
-    nodeCo <- intersect(df %>% dplyr::filter(is.na(x)) %>% 
-                         select(.data$parent, .data$node) %>% unlist(), 
-                     df %>% dplyr::filter(!is.na(x)) %>% 
-                         select(.data$parent, .data$node) %>% unlist())
-    labCo <- df %>% dplyr::filter(.data$node %in% nodeCo) %>% 
-        select(.data$label) %>% unlist()
-    selCo <- intersect(labCo, rownames(data))
-    isSel <- df$label %in% selCo
-    
-    df <- df[df$isTip | isSel, ]
-    start <- max(df$x, na.rm=TRUE) + offset
+    na_x <- is.na(df$x)
+    if (any(na_x)) {
+        nodeCo <- intersect(c(df$parent[na_x], df$node[na_x]),
+                            c(df$parent[!na_x], df$node[!na_x]))
+        labCo <- df$label[df$node %in% nodeCo]
+        selCo <- intersect(labCo, rownames(data))
+        isSel <- df$label %in% selCo
+        df <- df[df$isTip | isSel, , drop = FALSE]
+    } else {
+        df <- df[df$isTip, , drop = FALSE]
+    }
+    start <- max(df$x, na.rm = TRUE) + offset
 
-    dd <- as.data.frame(data)
-    if (is.null(rownames(dd))) {
+    if (is.null(rownames(data))) {
         stop("`data` must have row names that match tree tip labels.", call. = FALSE)
     }
-    ## dd$lab <- rownames(dd)
     warn_unaligned_tip_y(p, "gheatmap")
     i <- order(df$y)
 
@@ -88,9 +87,9 @@ gheatmap <- function(p, data, offset=0, width=1, low="green", high="red", color=
     i <- i[!is.na(df$y[i])]
 
     lab <- df$label[i]
-    ## dd <- dd[lab, , drop=FALSE]
+    y_sorted <- df$y[i]
     ## https://github.com/GuangchuangYu/ggtree/issues/182
-    matched_rows <- match(lab, rownames(dd))
+    matched_rows <- match(lab, rownames(data))
     if (anyNA(matched_rows)) {
         missing_labels <- unique(lab[is.na(matched_rows)])
         warning(
@@ -100,39 +99,56 @@ gheatmap <- function(p, data, offset=0, width=1, low="green", high="red", color=
             ),
             call. = FALSE
         )
-        filler <- as.data.frame(
-            matrix(NA, nrow = length(missing_labels), ncol = ncol(dd)),
-            stringsAsFactors = FALSE
-        )
-        colnames(filler) <- colnames(dd)
-        rownames(filler) <- missing_labels
-        dd <- rbind(dd, filler)
-        matched_rows <- match(lab, rownames(dd))
     }
-    dd <- dd[matched_rows, , drop = FALSE]
 
-
-    dd$y <- sort(df$y)
-    dd$lab <- lab
-    ## dd <- melt(dd, id=c("lab", "y"))
-    dd <- gather(dd, variable, value, -c(lab, y))
-
-    i <- which(dd$value == "")
-    if (length(i) > 0) {
-        dd$value[i] <- NA
+    n_tips_hm <- length(lab)
+    m_cols_hm <- ncol(data)
+    col_nms <- colnames(data)
+    if (is.null(col_nms)) {
+        col_nms <- paste0("V", seq_len(m_cols_hm))
     }
-    if (is.null(colnames_level)) {
-        dd$variable <- factor(dd$variable, levels=colnames(data))
+
+    ## Vectorized column-major expansion (avoids rbind filler, `[.data.frame`, tidyr::gather,
+    ## and O(N*M) unique(data_axis) deduplication). Note R indexing with NA in `matched_rows`
+    ## natively yields NA values while preserving exact column types.
+    if (is.matrix(data)) {
+        sub_mat <- data[matched_rows, , drop = FALSE]
+        vals <- as.vector(sub_mat)
     } else {
-        dd$variable <- factor(dd$variable, levels=colnames_level)
+        dd_cols <- lapply(seq_len(m_cols_hm), function(k) {
+            col_k <- data[[k]][matched_rows]
+            if (is.factor(col_k)) as.character(col_k) else col_k
+        })
+        vals <- unlist(dd_cols, use.names = FALSE)
     }
-    V2 <- start + as.numeric(dd$variable) * width
-    data_axis <- data.frame(from=dd$variable, to=V2)
-    data_axis <- unique(data_axis)
+    if (is.character(vals)) {
+        empty_idx <- which(vals == "")
+        if (length(empty_idx) > 0L) {
+            vals[empty_idx] <- NA_character_
+        }
+    }
 
-    dd$x <- V2
-    dd$width <- width
-    dd[[".panel"]] <- factor("Tree")
+    var_levels <- if (is.null(colnames_level)) col_nms else colnames_level
+    col_var_fac <- factor(col_nms, levels = var_levels)
+    col_to <- start + as.numeric(col_var_fac) * width
+
+    n_total <- n_tips_hm * m_cols_hm
+    V2 <- rep(col_to, each = n_tips_hm)
+    data_axis <- data.frame(from = col_var_fac, to = col_to)
+
+    dd <- structure(
+        list(
+            y = rep.int(y_sorted, m_cols_hm),
+            lab = rep.int(lab, m_cols_hm),
+            variable = factor(rep(col_nms, each = n_tips_hm), levels = var_levels),
+            value = vals,
+            x = V2,
+            width = rep.int(width, n_total),
+            .panel = rep(factor("Tree"), n_total)
+        ),
+        class = "data.frame",
+        row.names = .set_row_names(n_total)
+    )
     if (is.null(color)) {
         p2 <- p + geom_tile(data=dd, aes(x, y, fill=value), width=width, inherit.aes=FALSE)
     } else {

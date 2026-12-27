@@ -116,30 +116,82 @@
 ##' @author Guangchuang Yu
 `%+>%` <- function(p, .data) {
     df <- p$data
-    lv <- levels(df$.panel)
+    lv <- if (".panel" %in% names(df)) levels(df[[".panel"]]) else NULL
+    panel_val <- if (is.null(lv) || length(lv) == 0L) {
+        factor("Tree", levels = "Tree")
+    } else {
+        factor(lv[length(lv)], levels = lv)
+    }
+
     if (inherits(.data, "GRanges") || inherits(.data, "GRangesList")) {
         names(.data) <- df$y[match(names(.data), df$label)]
         res <- .data[order(as.numeric(names(.data)))]
         mcols <- get_fun_from_pkg("GenomicRanges", "mcols")
         `mcols<-` <- get_fun_from_pkg("GenomicRanges", "`mcols<-`")
-        mcols(res)$.panel <- factor(lv[length(lv)], levels=lv)
+        mcols(res)$.panel <- panel_val
     } else if (is(.data, "data.frame") || is(.data, "tbl_df")) {
         .data <- as.data.frame(.data)
         ## Prefer annotation data for shared variables, keeping the tree's
         ## label and y coordinates for alignment.
-        shared <- setdiff(names(.data)[-1], c('label', 'y', '.panel'))
-        tree_cols <- setdiff(names(df), c('node', 'parent', 'x', 'branch', 'angle', shared))
-        res <- merge(as.data.frame(df)[, tree_cols, drop=FALSE], .data, by.x='label', by.y=1)
-        res[[".panel"]] <- factor(lv[length(lv)], levels=lv)
-        res <- res[order(res$y),]
+        data_rest_nms <- names(.data)[-1L]
+        shared <- setdiff(data_rest_nms, c("label", "y", ".panel"))
+        tree_cols <- setdiff(names(df), c("node", "parent", "x", "branch", "angle", shared))
+        df_sub <- as.data.frame(df)[, tree_cols, drop = FALSE]
+
+        ## Exclude NA keys on both sides so unmapped NA metadata rows never
+        ## Cartesian-join against NA-labeled internal tree nodes.
+        valid_tree <- which(!is.na(df_sub$label))
+        valid_data <- which(!is.na(.data[[1L]]))
+        t_key <- as.character(df_sub$label[valid_tree])
+        d_key <- as.character(.data[[1L]][valid_data])
+
+        has_name_collision <- any(data_rest_nms %in% tree_cols)
+        if (!has_name_collision && anyDuplicated(t_key) == 0L) {
+            ## O(N + M) hash-indexed join & direct column construction (avoids base::merge string sort)
+            m_idx <- match(d_key, t_key)
+            hit <- which(!is.na(m_idx))
+            t_rows <- valid_tree[m_idx[hit]]
+            d_rows <- valid_data[hit]
+
+            ord_y <- order(df_sub$y[t_rows])
+            t_rows <- t_rows[ord_y]
+            d_rows <- d_rows[ord_y]
+            n_out <- length(t_rows)
+
+            rem_tree <- setdiff(tree_cols, "label")
+            out_nms <- if (".panel" %in% rem_tree) {
+                c("label", rem_tree, data_rest_nms)
+            } else {
+                c("label", rem_tree, data_rest_nms, ".panel")
+            }
+            out <- vector("list", length(out_nms))
+            names(out) <- out_nms
+            out[["label"]] <- df_sub[["label"]][t_rows]
+            for (cn in setdiff(rem_tree, ".panel")) {
+                out[[cn]] <- df_sub[[cn]][t_rows]
+            }
+            for (k in seq_along(data_rest_nms)) {
+                out[[data_rest_nms[k]]] <- .data[[k + 1L]][d_rows]
+            }
+            out[[".panel"]] <- rep(panel_val, n_out)
+            res <- structure(out, class = "data.frame", row.names = .set_row_names(n_out))
+        } else {
+            res <- merge(
+                df_sub[valid_tree, , drop = FALSE],
+                .data[valid_data, , drop = FALSE],
+                by.x = "label", by.y = 1
+            )
+            res[[".panel"]] <- rep(panel_val, nrow(res))
+            res <- res[order(res$y), , drop = FALSE]
+        }
     } else if (is.function(.data)){
         res <- .data(df)
         if (!is.data.frame(res)){
             rlang::abort("Data function must return a data.frame")
         }
-        res[[".panel"]] <- factor(lv[length(lv)], levels=lv)
+        res[[".panel"]] <- rep(panel_val, nrow(res))
         res %<>% dplyr::filter(.data$isTip)
-        res <- res[order(res$y),]
+        res <- res[order(res$y), , drop = FALSE]
     } else {
         stop("input 'data' is not supported...")
     }
