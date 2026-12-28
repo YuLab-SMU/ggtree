@@ -124,8 +124,13 @@
     }
 
     if (inherits(.data, "GRanges") || inherits(.data, "GRangesList")) {
-        names(.data) <- df$y[match(names(.data), df$label)]
-        res <- .data[order(as.numeric(names(.data)))]
+        valid_tree <- which(!is.na(df$label))
+        m_gr <- match(names(.data), df$label[valid_tree])
+        keep_gr <- which(!is.na(names(.data)) & !is.na(m_gr))
+        .data <- .data[keep_gr]
+        y_gr <- df$y[valid_tree[m_gr[keep_gr]]]
+        names(.data) <- as.character(y_gr)
+        res <- .data[order(y_gr)]
         mcols <- get_fun_from_pkg("GenomicRanges", "mcols")
         `mcols<-` <- get_fun_from_pkg("GenomicRanges", "`mcols<-`")
         mcols(res)$.panel <- panel_val
@@ -145,7 +150,7 @@
         t_key <- as.character(df_sub$label[valid_tree])
         d_key <- as.character(.data[[1L]][valid_data])
 
-        has_name_collision <- any(data_rest_nms %in% tree_cols)
+        has_name_collision <- any(data_rest_nms %in% c("label", "y"))
         if (!has_name_collision && anyDuplicated(t_key) == 0L) {
             ## O(N + M) hash-indexed join & direct column construction (avoids base::merge string sort)
             m_idx <- match(d_key, t_key)
@@ -159,10 +164,11 @@
             n_out <- length(t_rows)
 
             rem_tree <- setdiff(tree_cols, "label")
+            data_clean_nms <- setdiff(data_rest_nms, ".panel")
             out_nms <- if (".panel" %in% rem_tree) {
-                c("label", rem_tree, data_rest_nms)
+                c("label", rem_tree, data_clean_nms)
             } else {
-                c("label", rem_tree, data_rest_nms, ".panel")
+                c("label", rem_tree, data_clean_nms, ".panel")
             }
             out <- vector("list", length(out_nms))
             names(out) <- out_nms
@@ -171,7 +177,10 @@
                 out[[cn]] <- df_sub[[cn]][t_rows]
             }
             for (k in seq_along(data_rest_nms)) {
-                out[[data_rest_nms[k]]] <- .data[[k + 1L]][d_rows]
+                cn_d <- data_rest_nms[k]
+                if (cn_d != ".panel") {
+                    out[[cn_d]] <- .data[[k + 1L]][d_rows]
+                }
             }
             out[[".panel"]] <- rep(panel_val, n_out)
             res <- structure(out, class = "data.frame", row.names = .set_row_names(n_out))

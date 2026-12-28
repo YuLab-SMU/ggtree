@@ -115,10 +115,12 @@ gheatmap <- function(p, data, offset=0, width=1, low="green", high="red", color=
         sub_mat <- data[matched_rows, , drop = FALSE]
         vals <- as.vector(sub_mat)
     } else {
-        dd_cols <- lapply(seq_len(m_cols_hm), function(k) {
-            col_k <- data[[k]][matched_rows]
-            if (is.factor(col_k)) as.character(col_k) else col_k
-        })
+        all_num <- all(vapply(seq_len(m_cols_hm), function(k) is.numeric(data[[k]]), logical(1)))
+        if (all_num) {
+            dd_cols <- lapply(seq_len(m_cols_hm), function(k) as.numeric(data[[k]][matched_rows]))
+        } else {
+            dd_cols <- lapply(seq_len(m_cols_hm), function(k) as.character(data[[k]][matched_rows]))
+        }
         vals <- unlist(dd_cols, use.names = FALSE)
     }
     if (is.character(vals)) {
@@ -132,9 +134,25 @@ gheatmap <- function(p, data, offset=0, width=1, low="green", high="red", color=
     col_var_fac <- factor(col_nms, levels = var_levels)
     col_to <- start + as.numeric(col_var_fac) * width
 
+    ## Order `data_axis` by visual left-to-right column position (`col_var_fac`)
+    ## so both unnamed and named `custom_column_labels` map onto the exact columns
+    ## even when `colnames_level` reorders or subsets columns.
+    valid_axis <- which(!is.na(col_var_fac))
+    ord_axis <- valid_axis[order(as.integer(col_var_fac[valid_axis]))]
+    data_axis <- data.frame(
+        from = col_var_fac[ord_axis],
+        to = col_to[ord_axis]
+    )
+
+    tree_panel_lv <- if (".panel" %in% names(p$data) && !is.null(levels(p$data$.panel))) {
+        levels(p$data$.panel)
+    } else {
+        "Tree"
+    }
+    panel_tree <- factor("Tree", levels = tree_panel_lv)
+
     n_total <- n_tips_hm * m_cols_hm
     V2 <- rep(col_to, each = n_tips_hm)
-    data_axis <- data.frame(from = col_var_fac, to = col_to)
 
     dd <- structure(
         list(
@@ -144,7 +162,7 @@ gheatmap <- function(p, data, offset=0, width=1, low="green", high="red", color=
             value = vals,
             x = V2,
             width = rep.int(width, n_total),
-            .panel = rep(factor("Tree"), n_total)
+            .panel = rep(panel_tree, n_total)
         ),
         class = "data.frame",
         row.names = .set_row_names(n_total)
@@ -167,7 +185,7 @@ gheatmap <- function(p, data, offset=0, width=1, low="green", high="red", color=
             y <- max(p$data$y) + 1
         }
         data_axis$y <- y
-        data_axis[[".panel"]] <- factor("Tree")
+        data_axis[[".panel"]] <- panel_tree
         # if custom column annotations are provided
         if (!is.null(custom_column_labels)) {
             # assess the type of input for the custom column annotation
@@ -187,11 +205,7 @@ gheatmap <- function(p, data, offset=0, width=1, low="green", high="red", color=
                      data_axis[["custom_labels"]] <- custom_column_labels
                     }
             } else {
-                if (!is.null(colnames_level)) {
-                    vector_order <- as.character(colnames_level)
-                } else {
-                    vector_order <- as.character(data_axis$from)
-                }
+                vector_order <- as.character(data_axis$from)
                 label_map <- stats::setNames(names(custom_column_labels), as.character(custom_column_labels))
                 matched_labels <- label_map[vector_order]
                 replacement <- !is.na(matched_labels)

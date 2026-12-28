@@ -44,14 +44,14 @@ test_that("facet_widths sets exact physical column ratios under ggplot2 4.0 (#68
         geom_facet(panel = "dot", data = d_dot, geom = geom_point,
                    mapping = aes(x = fc))
 
-    ## Unnamed vector
-    fw_unnamed <- facet_widths(p3, widths = c(1, 2.5, 0.8))
-    w_u <- suppressWarnings(measure_pdf_panel_widths(fw_unnamed))
+    ## Unnamed vector (zero warnings even with geom_col across empty sibling panels!)
+    expect_silent(fw_unnamed <- facet_widths(p3, widths = c(1, 2.5, 0.8)))
+    w_u <- measure_pdf_panel_widths(fw_unnamed)
     expect_equal(w_u / w_u[1L], c(1, 2.5, 0.8), tolerance = 1e-3)
 
     ## Named vector (partial & reordered)
-    fw_named <- facet_widths(p3, widths = c(dot = 0.6, bar = 2.2))
-    w_n <- suppressWarnings(measure_pdf_panel_widths(fw_named))
+    expect_silent(fw_named <- facet_widths(p3, widths = c(dot = 0.6, bar = 2.2)))
+    w_n <- measure_pdf_panel_widths(fw_named)
     expect_equal(w_n / w_n[1L], c(1.0, 2.2, 0.6), tolerance = 1e-3)
 
     ## Plain ggplot with facet_wrap and multi-row facet_grid
@@ -71,24 +71,27 @@ test_that("facet_widths sets exact physical column ratios under ggplot2 4.0 (#68
     expect_error(facet_widths(p3, c(1, -1, 1)), "positive finite")
 })
 
-test_that("facet_labeller preserves align = 'x' row orientation and facet_data handles 1-col panels", {
+test_that("facet_labeller preserves align = 'x' row orientation and non-unit geom_col bar widths stay accurate", {
     tr <- ape::rtree(10)
     p <- ggtree(tr)
-    d_x <- data.frame(x = seq(0, 1, length.out = 12), rate = seq(1, 12))
+    d_x <- data.frame(x = seq(0, 100, by = 10), rate = seq_len(11))
 
-    px <- p + geom_facet(panel = "Rate", data = d_x, geom = geom_line,
+    px <- p + geom_facet(panel = "Rate", data = d_x, geom = geom_col,
                          mapping = aes(x = x, y = rate), align = "x")
     px_lbl <- facet_labeller(px, c(Tree = "Phylogeny", Rate = "Rate Series"))
-    bx <- ggplot_build(px_lbl)
+    expect_silent(bx <- ggplot_build(px_lbl))
 
     expect_equal(as.integer(bx$layout$layout$ROW), c(1L, 2L))
     expect_equal(as.integer(bx$layout$layout$COL), c(1L, 1L))
+    ## Bar width on x = 0, 10, ..., 100 must reflect resolution 10 (width = 9), not empty-panel 1 (0.9)
+    bar_built <- bx$data[[length(bx$data)]]
+    expect_equal(bar_built$xmax[1L] - bar_built$xmin[1L], 9.0, tolerance = 1e-6)
 
     ## `x` is shared with `p$data`, leaving only 1 extra column (`rate`) in `facet_data()`
     fd <- facet_data(px, "Rate")
     expect_s3_class(fd, "data.frame")
-    expect_equal(nrow(fd), 12L)
-    expect_equal(fd$rate, 1:12)
+    expect_equal(nrow(fd), 11L)
+    expect_equal(fd$rate, 1:11)
 })
 
 test_that("add_panel supports multi-layer same-panel stacking and does not mutate base plot layers", {
@@ -103,7 +106,7 @@ test_that("add_panel supports multi-layer same-panel stacking and does not mutat
         geom_facet(panel = "Score", data = d, geom = geom_point,
                    mapping = aes(x = score))
     expect_equal(levels(p_two$data$.panel), c("Tree", "Score"))
-    expect_error(suppressWarnings(ggplot_build(p_two)), NA)
+    expect_silent(ggplot_build(p_two))
 
     ## Base plot p0 was not mutated in place and can be reused safely
     expect_false(".panel" %in% names(p0$data))
@@ -179,4 +182,69 @@ test_that("vectorized gheatmap preserves tile geometry, collapsed-clade rows, an
     )
     p_chr <- gheatmap(p, df_chr)
     expect_true(anyNA(p_chr$layers[[3]]$data$value))
+
+    ## Reordered `colnames_level` + named `custom_column_labels` aligns labels to exact column x-positions
+    mat_full <- matrix(seq_len(36), nrow = 12, ncol = 3,
+                       dimnames = list(tr$tip.label, c("M1", "M2", "M3")))
+    p_custom_named <- gheatmap(
+        p, mat_full,
+        colnames_level = c("M3", "M1", "M2"),
+        custom_column_labels = c("Marker 1" = "M1", "Marker 3" = "M3", "Marker 2" = "M2")
+    )
+    ax_n <- attr(p_custom_named, "data_axis")
+    expect_equal(as.character(ax_n$from), c("M3", "M1", "M2"))
+    expect_equal(ax_n$custom_labels, c("Marker 3", "Marker 1", "Marker 2"))
+    expect_true(all(diff(ax_n$to) > 0))
+
+    ## Mixed numeric + factor data.frame converts factors by label, not integer codes
+    df_mix <- data.frame(
+        num_c = seq_len(12),
+        fac_c = factor(rep(c("Alpha", "Beta"), 6)),
+        row.names = tr$tip.label
+    )
+    p_mix <- gheatmap(p, df_mix)
+    expect_true(all(c("Alpha", "Beta") %in% p_mix$layers[[3]]$data$value))
+})
+
+test_that("overlaying geom_facet on an earlier panel, cumulative facet_labeller, and layer-only expression facet_widths work", {
+    testthat::skip_if_not_installed("ggplotify")
+
+    tr <- ape::rtree(10)
+    p0 <- ggtree(tr)
+    d1 <- data.frame(id = tr$tip.label, v1 = seq_len(10))
+    d2 <- data.frame(id = tr$tip.label, v2 = seq_len(10) * 2)
+
+    ## Trait1 -> facet_labeller -> Trait2 -> second overlay layer targeting Trait1 (not Trait2!)
+    p_multi <- p0 +
+        geom_facet(panel = "Trait1", data = d1, geom = geom_col,
+                   mapping = aes(x = v1), orientation = "y")
+    p_multi <- facet_labeller(p_multi, c(Tree = "Phylogeny", Trait1 = "Primary Trait"))
+    p_multi <- p_multi +
+        geom_facet(panel = "Trait2", data = d2, geom = geom_point,
+                   mapping = aes(x = v2)) +
+        geom_facet(panel = "Trait1", data = d1, geom = geom_point,
+                   mapping = aes(x = v1))
+
+    ## Both Trait1 layers belong to panel "Trait1", while Trait2 has 1 layer
+    fd1 <- facet_data(p_multi, "Trait1")
+    fd2 <- facet_data(p_multi, "Trait2")
+    expect_type(fd1, "list")
+    expect_length(fd1, 2L)
+    expect_s3_class(fd2, "data.frame")
+
+    ## Custom facet_labeller mappings survived adding Trait2 and Trait1 overlay
+    expect_equal(unname(attr(p_multi, "facet_labels")[c("Tree", "Trait1", "Trait2")]),
+                 c("Phylogeny", "Primary Trait", "Trait2"))
+
+    ## Layer-only ggplot() (`p$data` is waiver()) + computed expression facet + named facet_widths
+    df_layer_only <- data.frame(x = 1:9, y = 1:9, g = rep(1:3, each = 3))
+    p_expr_fac <- ggplot() +
+        geom_point(data = df_layer_only, aes(x, y)) +
+        facet_grid(~ paste0("Grp_", g))
+    fw_expr <- facet_widths(p_expr_fac, c(Grp_2 = 2.5, Grp_3 = 0.75))
+    w_e <- measure_pdf_panel_widths(fw_expr)
+    expect_equal(w_e / w_e[1L], c(1.0, 2.5, 0.75), tolerance = 1e-3)
+
+    ## Unknown panel name in `widths` emits clear warning
+    expect_warning(facet_widths(p_expr_fac, c(NonExistent = 2.0)), "Unknown facet panel")
 })

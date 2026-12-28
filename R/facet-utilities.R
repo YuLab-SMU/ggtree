@@ -13,22 +13,28 @@ facet_labeller <- function(p, label) {
     if (is.null(lbs_orig)) {
         lbs_orig <- panel_col_levels(p)
     }
-    lbs <- lbs_orig
-    names(lbs) <- lbs
-    label <- label[names(label) %in% lbs]
+    prev_lbs <- attr(p, "facet_labels")
+    lbs <- stats::setNames(lbs_orig, lbs_orig)
+    if (!is.null(prev_lbs)) {
+        keep_prev <- intersect(names(prev_lbs), lbs_orig)
+        lbs[keep_prev] <- prev_lbs[keep_prev]
+    }
+    label <- label[names(label) %in% lbs_orig]
     lbs[names(label)] <- label
 
     is_row_facet <- !is.null(p$facet$params$rows) &&
         length(p$facet$params$rows) > 0L &&
         (is.null(p$facet$params$cols) || length(p$facet$params$cols) == 0L)
 
-    if (is_row_facet) {
+    res <- if (is_row_facet) {
         p + facet_grid(rows = vars(factor(.data$.panel, levels = lbs_orig)),
                        scales = "free_y", labeller = as_labeller(lbs))
     } else {
         p + facet_grid(cols = vars(factor(.data$.panel, levels = lbs_orig)),
                        scales = "free_x", labeller = as_labeller(lbs))
     }
+    attr(res, "facet_labels") <- lbs
+    res
 }
 
 
@@ -49,19 +55,8 @@ facet_widths <- function(p, widths) {
             any(!is.finite(widths) | widths <= 0)) {
         stop("`widths` must be a vector of positive finite numbers.", call. = FALSE)
     }
-    if (!is.null(names(widths))) {
-        .panel <- panel_col_levels(p)
-        if (!is.null(.panel) && length(.panel) > 0L) {
-            w <- rep(1, length = length(.panel))
-            names(w) <- .panel
-            hit <- intersect(names(widths), .panel)
-            w[hit] <- widths[hit]
-            widths <- unname(w)
-        } else {
-            widths <- unname(widths)
-        }
-    }
-    gt <- ggplot_gtable(ggplot_build(p))
+    built <- ggplot_build(p)
+    gt <- ggplot_gtable(built)
     ## ggplot2 < 3.5 named grid panels `panel-<ROW>-<COL>`, whereas ggplot2 >= 3.5 / 4.0
     ## names them `panel-<COL>-<ROW>` (#685). Unique sorted gtable `l` positions of all
     ## `panel-*` cells give the exact left-to-right facet column indices across all
@@ -71,6 +66,41 @@ facet_widths <- function(p, widths) {
     if (length(j) == 0L) {
         stop("No facet panel columns found in plot gtable.", call. = FALSE)
     }
+
+    if (!is.null(names(widths))) {
+        .panel <- panel_col_levels(p)
+        ## Fall back to built$layout$layout when p$data is empty (layer-only data)
+        ## or when faceting uses a computed expression (e.g. `facet_grid(~ paste0("G", cyl))`)
+        if (is.null(.panel) || length(.panel) != length(j)) {
+            lay <- built$layout$layout
+            f_cols <- setdiff(names(lay), c("PANEL", "ROW", "COL", "SCALE_X", "SCALE_Y"))
+            if (!is.null(lay) && "COL" %in% names(lay) && length(f_cols) > 0L) {
+                cols_seq <- sort(unique(lay$COL))
+                for (fc in rev(f_cols)) {
+                    per_col <- lapply(cols_seq, function(cid) unique(as.character(lay[[fc]][lay$COL == cid])))
+                    if (all(lengths(per_col) == 1L) && length(unique(unlist(per_col))) == length(j)) {
+                        .panel <- unlist(per_col, use.names = FALSE)
+                        break
+                    }
+                }
+            }
+        }
+        if (!is.null(.panel) && length(.panel) == length(j)) {
+            unknown_nms <- setdiff(names(widths), .panel)
+            if (length(unknown_nms) > 0L) {
+                warning("Unknown facet panel name(s) in `widths` ignored: ",
+                        paste(unknown_nms, collapse = ", "), call. = FALSE)
+            }
+            w <- rep(1, length = length(.panel))
+            names(w) <- .panel
+            hit <- intersect(names(widths), .panel)
+            w[hit] <- widths[hit]
+            widths <- unname(w)
+        } else {
+            widths <- unname(widths)
+        }
+    }
+
     if (length(widths) != length(j) && length(widths) != 1L) {
         stop("Length of `widths` (", length(widths),
              ") must match the number of facet columns (", length(j), ").",
@@ -102,8 +132,8 @@ panel_col_var <- function(p) {
 
 panel_col_levels <- function(p) {
     v <- panel_col_var(p)
-    if (is.null(v) || !v %in% names(p$data)) {
-        return(levels(p$data$.panel))
+    if (is.null(v) || !is.data.frame(p$data) || !v %in% names(p$data)) {
+        return(if (is.data.frame(p$data)) levels(p$data$.panel) else NULL)
     }
     col <- p$data[[v]]
     lv <- levels(col)
@@ -114,6 +144,7 @@ panel_col_levels <- function(p) {
 ##' @importFrom rlang .data
 add_panel <- function(p, panel, align = c("y", "x")) {
     align <- match.arg(align)
+    prev_lbs <- attr(p, "facet_labels")
     df <- p$data
     if (is.null(df[[".panel"]])) {
         df[[".panel"]] <- factor("Tree")
@@ -121,15 +152,29 @@ add_panel <- function(p, panel, align = c("y", "x")) {
     if (!panel %in% levels(df$.panel)) {
         levels(df$.panel) <- c(levels(df$.panel), panel)
     }
+    lv_now <- levels(df$.panel)
     p$data <- df
     p <- .add_panel_for_another_layers(p, panel)
-    if (align == "y") {
-        p + facet_grid(cols = vars(factor(.data$.panel, levels = levels(df$.panel))),
-                       scales = "free_x")
-    } else {
-        p + facet_grid(rows = vars(factor(.data$.panel, levels = levels(df$.panel))),
-                       scales = "free_y")
+
+    lab_arg <- "label_value"
+    if (!is.null(prev_lbs)) {
+        lbs_merged <- stats::setNames(lv_now, lv_now)
+        keep_prev <- intersect(names(prev_lbs), lv_now)
+        lbs_merged[keep_prev] <- prev_lbs[keep_prev]
+        lab_arg <- as_labeller(lbs_merged)
     }
+
+    res <- if (align == "y") {
+        p + facet_grid(cols = vars(factor(.data$.panel, levels = lv_now)),
+                       scales = "free_x", labeller = lab_arg)
+    } else {
+        p + facet_grid(rows = vars(factor(.data$.panel, levels = lv_now)),
+                       scales = "free_y", labeller = lab_arg)
+    }
+    if (!is.null(prev_lbs)) {
+        attr(res, "facet_labels") <- lbs_merged
+    }
+    res
 }
 
 
@@ -139,6 +184,42 @@ add_panel <- function(p, panel, align = c("y", "x")) {
         p <- .add_panel_to_data(p, which(flag), panel)
     }
     return(p)
+}
+
+
+.sanitize_facet_layer <- function(obj) {
+    if (is.list(obj) && !is.object(obj)) {
+        return(lapply(obj, .sanitize_facet_layer))
+    }
+    if (!inherits(obj, "LayerInstance")) {
+        return(obj)
+    }
+    ly_clone <- structure(
+        list2env(as.list.environment(obj, all.names = TRUE),
+                 parent = parent.env(obj)),
+        class = class(obj)
+    )
+    if (!isTRUE(.subset2(ly_clone, ".ggtree_panel_safe"))) {
+        orig_inner <- environment(obj$compute_geom_1)$f
+        if (is.function(orig_inner)) {
+            ly_clone$compute_geom_1 <- function(self, data) {
+                if (is.data.frame(data) && nrow(data) > 0L && is.factor(data$PANEL)) {
+                    orig_lv <- levels(data$PANEL)
+                    if (length(orig_lv) > length(unique(data$PANEL))) {
+                        data$PANEL <- droplevels(data$PANEL)
+                        res <- orig_inner(data = data, self = self)
+                        if (is.data.frame(res) && "PANEL" %in% names(res)) {
+                            res$PANEL <- factor(as.character(res$PANEL), levels = orig_lv)
+                        }
+                        return(res)
+                    }
+                }
+                orig_inner(data = data, self = self)
+            }
+            ly_clone$.ggtree_panel_safe <- TRUE
+        }
+    }
+    ly_clone
 }
 
 
@@ -156,11 +237,7 @@ add_panel <- function(p, panel, align = c("y", "x")) {
             ## Shallow-clone the LayerInstance environment so reusing a base
             ## plot `p0` does not mutate `p0$layers` in place while keeping
             ## direct `.subset2(layer, ...)` fields intact.
-            ly_clone <- structure(
-                list2env(as.list.environment(ly, all.names = TRUE),
-                         parent = parent.env(ly)),
-                class = class(ly)
-            )
+            ly_clone <- .sanitize_facet_layer(ly)
             ly_clone$data <- lys_data
             p$layers[[idx]] <- ly_clone
         }

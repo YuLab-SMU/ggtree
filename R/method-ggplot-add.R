@@ -306,6 +306,7 @@ ggplot_add.tree_inset <- function(object, plot, object_name, ...) {
 ggplot_add.facet_plot <- function(object, plot, object_name, ...) {
     align <- if (is.null(object$align)) "y" else object$align
     plot <- add_panel(plot, object$panel, align = align)
+    target_panel <- factor(object$panel, levels = levels(plot$data$.panel))
     if (align == "x") {
         df <- object$data
         if (is.function(df)) {
@@ -315,13 +316,22 @@ ggplot_add.facet_plot <- function(object, plot, object_name, ...) {
             stop("Data function must return a data.frame")
         }
         df <- as.data.frame(df)
-        df[[".panel"]] <- factor(object$panel, levels = levels(plot$data$.panel))
+        df[[".panel"]] <- rep(target_panel, nrow(df))
     } else {
         df <- plot %+>% object$data
+        if (inherits(df, "GRanges") || inherits(df, "GRangesList")) {
+            mcols_get <- get_fun_from_pkg("GenomicRanges", "mcols")
+            mcols_set <- get_fun_from_pkg("GenomicRanges", "`mcols<-`")
+            mc <- mcols_get(df)
+            mc$.panel <- target_panel
+            df <- mcols_set(df, value = mc)
+        } else if (is.data.frame(df)) {
+            df[[".panel"]] <- rep(target_panel, nrow(df))
+        }
     }
     params <- c(list(data = df, mapping = object$mapping),
                 object$params)
-    obj <- do.call(object$geom, params)
+    obj <- .sanitize_facet_layer(do.call(object$geom, params))
     ggplot_add(obj, plot, object_name, ...)
 }
 
