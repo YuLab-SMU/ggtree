@@ -247,4 +247,32 @@ test_that("overlaying geom_facet on an earlier panel, cumulative facet_labeller,
 
     ## Unknown panel name in `widths` emits clear warning
     expect_warning(facet_widths(p_expr_fac, c(NonExistent = 2.0)), "Unknown facet panel")
+
+    ## Plain 2D facet_grid preserves unmapped row strips under facet_labeller()
+    df2d <- data.frame(
+        row_g = rep(c("Row1", "Row2"), each = 3L),
+        col_g = rep(c("ColA", "ColB", "ColC"), times = 2L),
+        x = 1:6, y = 1:6
+    )
+    p2d <- ggplot(df2d, aes(x, y)) + geom_point() + facet_grid(row_g ~ col_g)
+    p2d_relab <- facet_labeller(p2d, c(ColA = "Renamed_A"))
+    gt2d <- ggplot_gtable(ggplot_build(p2d_relab))
+    strip_grobs <- gt2d$grobs[grepl("^strip-", gt2d$layout$name)]
+    strip_texts <- unlist(lapply(strip_grobs, function(g) {
+        vapply(g$grobs, function(sg) {
+            ch <- sg$children
+            tx <- unlist(lapply(ch, function(c1) c1$children[[1]]$label))
+            paste(tx, collapse = "")
+        }, character(1))
+    }))
+    expect_true("Renamed_A" %in% strip_texts)
+    expect_true(all(c("Row1", "Row2") %in% strip_texts))
+
+    ## 2x2 facet_wrap rejects ambiguous per-panel named widths while allowing unnamed column widths
+    p_wrap2x2 <- ggplot(
+        data.frame(p = c("T1", "T2", "T3", "T4"), x = 1:4, y = 1:4),
+        aes(x, y)
+    ) + geom_point() + facet_wrap(~p, ncol = 2L)
+    expect_error(facet_widths(p_wrap2x2, c(T1 = 2, T3 = 0.5)), "multi-row")
+    expect_silent(facet_widths(p_wrap2x2, c(2, 1)))
 })

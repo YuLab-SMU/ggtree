@@ -9,9 +9,14 @@
 ##' @export
 ##' @author Guangchuang Yu
 facet_labeller <- function(p, label) {
-    lbs_orig <- levels(p$data$.panel)
-    if (is.null(lbs_orig)) {
-        lbs_orig <- panel_col_levels(p)
+    has_panel_col <- is.data.frame(p$data) && !is.null(p$data[[".panel"]])
+    lbs_orig <- if (has_panel_col) {
+        if (is.factor(p$data$.panel)) levels(p$data$.panel) else unique(as.character(p$data$.panel))
+    } else {
+        panel_col_levels(p)
+    }
+    if (is.null(lbs_orig) || length(lbs_orig) == 0L) {
+        return(p)
     }
     prev_lbs <- attr(p, "facet_labels")
     lbs <- stats::setNames(lbs_orig, lbs_orig)
@@ -22,16 +27,52 @@ facet_labeller <- function(p, label) {
     label <- label[names(label) %in% lbs_orig]
     lbs[names(label)] <- label
 
+    safe_labeller <- as_labeller(function(x) {
+        chr <- as.character(x)
+        hit <- match(chr, names(lbs))
+        ifelse(is.na(hit), chr, unname(lbs[hit]))
+    })
+
     is_row_facet <- !is.null(p$facet$params$rows) &&
         length(p$facet$params$rows) > 0L &&
         (is.null(p$facet$params$cols) || length(p$facet$params$cols) == 0L)
 
-    res <- if (is_row_facet) {
-        p + facet_grid(rows = vars(factor(.data$.panel, levels = lbs_orig)),
-                       scales = "free_y", labeller = as_labeller(lbs))
+    if (has_panel_col) {
+        res <- if (is_row_facet) {
+            p + facet_grid(rows = vars(factor(.data$.panel, levels = lbs_orig)),
+                           scales = "free_y", labeller = safe_labeller)
+        } else {
+            p + facet_grid(cols = vars(factor(.data$.panel, levels = lbs_orig)),
+                           scales = "free_x", labeller = safe_labeller)
+        }
+        attr(res, "facet_labels") <- lbs
+        return(res)
+    }
+
+    sc_mode <- if (isTRUE(p$facet$params$free$x) && isTRUE(p$facet$params$free$y)) {
+        "free"
+    } else if (isTRUE(p$facet$params$free$x)) {
+        "free_x"
+    } else if (isTRUE(p$facet$params$free$y)) {
+        "free_y"
     } else {
-        p + facet_grid(cols = vars(factor(.data$.panel, levels = lbs_orig)),
-                       scales = "free_x", labeller = as_labeller(lbs))
+        "fixed"
+    }
+    res <- if (inherits(p$facet, "FacetWrap")) {
+        p + ggplot2::facet_wrap(
+            facets = p$facet$params$facets,
+            nrow = p$facet$params$nrow,
+            ncol = p$facet$params$ncol,
+            scales = sc_mode,
+            labeller = safe_labeller
+        )
+    } else {
+        p + facet_grid(
+            rows = p$facet$params$rows,
+            cols = p$facet$params$cols,
+            scales = sc_mode,
+            labeller = safe_labeller
+        )
     }
     attr(res, "facet_labels") <- lbs
     res
@@ -68,12 +109,18 @@ facet_widths <- function(p, widths) {
     }
 
     if (!is.null(names(widths))) {
+        lay <- built$layout$layout
+        if (inherits(p$facet, "FacetWrap") && !is.null(lay) &&
+                "ROW" %in% names(lay) && max(lay$ROW) > 1L) {
+            stop("Named `widths` cannot target individual panels of a multi-row `facet_wrap()` ",
+                 "where multiple panels share a column; pass an unnamed numeric vector of length ",
+                 length(j), ".", call. = FALSE)
+        }
         .panel <- panel_col_levels(p)
         ## Fall back to built$layout$layout when p$data is empty (layer-only data)
         ## or when faceting uses a computed expression (e.g. `facet_grid(~ paste0("G", cyl))`)
         if (is.null(.panel) || length(.panel) != length(j)) {
-            lay <- built$layout$layout
-            f_cols <- setdiff(names(lay), c("PANEL", "ROW", "COL", "SCALE_X", "SCALE_Y"))
+            f_cols <- setdiff(names(lay), c("PANEL", "ROW", "COL", "SCALE_X", "SCALE_Y", "COORD"))
             if (!is.null(lay) && "COL" %in% names(lay) && length(f_cols) > 0L) {
                 cols_seq <- sort(unique(lay$COL))
                 for (fc in rev(f_cols)) {
