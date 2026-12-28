@@ -270,13 +270,16 @@ get_cladelabel2_position_label <- function(data, node, offset, align, adjustRati
   }
 
   # Calculate the position of the label
-  x1 <- r*cospi(theta_label) + data[data$node==node, 'x']
-  y1 <- r*sinpi(theta_label) + data[data$node==node, 'y']
+  idx_nd <- match(node, data$node)
+  nx <- data$x[idx_nd]
+  ny <- data$y[idx_nd]
+  x1 <- r*cospi(theta_label) + nx
+  y1 <- r*sinpi(theta_label) + ny
 
   dat <- data.frame(x=x1, y=y1, theta_label=theta_label)
   if (missing(angle))
      return(dat)
-  if (angle == "auto") {
+  if (is.character(angle) && length(angle) == 1L && angle == "auto") {
      dat$angle <- dat$theta_label * 180
      #if( dat$angle > 90 & dat$angle < 270){
      #    dat$angle <- dat$angle + 180
@@ -304,10 +307,13 @@ get_cladelabel2_position_bar <- function(data, node, offset, align, adjustRatio)
   r <- r * adjustRatio + offset
 
   # Calculate the left(end) and right(start) points for the arc
-  x1 <- r*cospi(df$theta_right) + data[data$node==node, 'x']
-  y1 <- r*sinpi(df$theta_right) + data[data$node==node, 'y']
-  xend <- r*cospi(df$theta_left) + data[data$node==node, 'x']
-  yend <- r*sinpi(df$theta_left) + data[data$node==node, 'y']
+  idx_nd <- match(node, data$node)
+  nx <- data$x[idx_nd]
+  ny <- data$y[idx_nd]
+  x1 <- r*cospi(df$theta_right) + nx
+  y1 <- r*sinpi(df$theta_right) + ny
+  xend <- r*cospi(df$theta_left) + nx
+  yend <- r*sinpi(df$theta_left) + ny
 
   data.frame(x=x1, y=y1, xend=xend, yend=yend)
 

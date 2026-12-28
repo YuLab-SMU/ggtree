@@ -260,8 +260,10 @@ StatCladeBar <- ggproto("StatCladBar", Stat,
 
 
 get_cladelabel_position <- function(data, node, offset, align,
-                                    adjustRatio, angle="auto", extend=0, horizontal=TRUE) {
-    df <- get_cladelabel_position_(data=data, node=node, angle=angle, extend=extend, horizontal=horizontal)
+                                    adjustRatio, angle="auto", extend=0, horizontal=TRUE,
+                                    sp_nodes=NULL) {
+    df <- get_cladelabel_position_(data=data, node=node, angle=angle, extend=extend,
+                                   horizontal=horizontal, sp_nodes=sp_nodes)
     if (align) {
         # Find max x value for all tree nodes so all clade labels align to same position.
         mx <- max(data$x, na.rm=TRUE)
@@ -281,16 +283,18 @@ get_cladelabel_position <- function(data, node, offset, align,
 }
 
 # get x, y and yend of clade region.
-get_cladelabel_position_ <- function(data, node, angle = "auto", extend = 0, horizontal=TRUE) {
+get_cladelabel_position_ <- function(data, node, angle = "auto", extend = 0, horizontal=TRUE,
+                                     sp_nodes = NULL) {
     if (length(extend) == 1) {
         extend = rep(extend, 2)
     }
 
-    ## sp <- get.offspring.df(data, node)
-    ## sp2 <- c(sp, node)
-    ## sp.df <- data[match(sp2, data$node),]
-
-    sp.df <- .offspring.tbl_tree(data, node, self_include = TRUE)
+    if (!is.null(sp_nodes)) {
+        idx <- match(unique(c(node, sp_nodes)), data$node)
+        sp.df <- data[idx[!is.na(idx)], , drop = FALSE]
+    } else {
+        sp.df <- .offspring.tbl_tree(data, node, self_include = TRUE)
+    }
     y <- sp.df$y
     y <- y[!is.na(y)]
     mx <- max(sp.df$x, na.rm=TRUE)

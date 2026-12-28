@@ -48,7 +48,12 @@ panel_direction <- function(coord, panel_params, x0, y0, x1, y1) {
 tiplab_add_from <- function(data, elbow) {
     x0 <- y0 <- rep(NA_real_, nrow(data))
     if (all(c("node", "parent") %in% names(data))) {
-        i <- match(data$parent, data$node)
+        i <- if ("PANEL" %in% names(data)) {
+            match(paste(data$PANEL, data$parent, sep = "\r"),
+                  paste(data$PANEL, data$node, sep = "\r"))
+        } else {
+            match(data$parent, data$node)
+        }
         x0 <- data$x[i]
         y0 <- if (elbow) data$y else data$y[i]
     }
