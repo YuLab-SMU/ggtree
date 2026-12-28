@@ -17,9 +17,7 @@
 
 -->
 
-# ggtree 4.5.2.010
-+ `facet_widths()` now resolves unique ordered panel column positions from `ggplot2` 4.0+ `gtable` layouts across single-row and multi-row `facet_grid()` and `facet_wrap()`, supports named widths on character/non-factor facet columns, deduplicates `.panel` factor levels in `add_panel()`, and `facet_labeller()` preserves both `align = "x"` vertical shared-x facets and unmapped row/column strips in 2D `facet_grid()` (2026-12-28, Mon, #685)
-+ `geom_cladelab()`, `geom_cladelabel()`, `geom_hilight()`, `geom_striplab()` and `geom_strip()` now partition geometry calculation per tree across faceted multi-tree plots (supporting `.id` as well as custom/composite facet columns), evaluate `aes(subset = ...)` in its caller quosure environment, vectorise clade/highlight coordinate bounds in $O(N + K)$ via `tidytree::offspring_bulk()`, and scope `geom_tiplab()` parent lookup per `PANEL` (2026-12-28, Mon, #603)
+# ggtree 4.5.2.009
 + `geom_transition()` draws discrete state transitions along tree branches as arrows or curves, optionally filtered by node support (`prob`, `min_prob`) and labelled at the new state; `transition_summary()` counts directed parent-to-child transitions and can return a transition matrix (2026-12-20, Sun)
 + `inset()` now draws every inset with `ggpp::geom_plot()` (Cartesian and polar layouts), so the inset is centred at the node consistently, appears only in the Tree panel of faceted plots, and no longer needs the Cartesian-only `ggimage::geom_subview()` path (2026-12-20, Sun)
 + `facet_plot()` and `geom_facet()` gain `align = "x"` to stack an annotation panel below the tree sharing its x axis (useful for time series on a time-scaled tree); `align = "y"` keeps the classic tip-aligned panel (2026-12-20, Sun)
