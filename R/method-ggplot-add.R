@@ -331,7 +331,7 @@ ggplot_add.facet_plot <- function(object, plot, object_name, ...) {
     }
     params <- c(list(data = df, mapping = object$mapping),
                 object$params)
-    obj <- .sanitize_facet_layer(do.call(object$geom, params))
+    obj <- do.call(object$geom, params)
     ggplot_add(obj, plot, object_name, ...)
 }
 

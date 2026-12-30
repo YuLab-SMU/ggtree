@@ -157,10 +157,10 @@ add_panel <- function(p, panel, align = c("y", "x")) {
         "free_y"
     }
     res <- if (align == "y") {
-        p + facet_grid(cols = vars(factor(.data$.panel, levels = lv_now)),
+        p + .tree_facet_grid(cols = vars(factor(.data$.panel, levels = lv_now)),
                        scales = scales, labeller = lab_arg)
     } else {
-        p + facet_grid(rows = vars(factor(.data$.panel, levels = lv_now)),
+        p + .tree_facet_grid(rows = vars(factor(.data$.panel, levels = lv_now)),
                        scales = scales, labeller = lab_arg)
     }
     if (!is.null(prev_lbs)) {
@@ -180,41 +180,26 @@ add_panel <- function(p, panel, align = c("y", "x")) {
 }
 
 
-.sanitize_facet_layer <- function(obj) {
-    if (is.list(obj) && !is.object(obj)) {
-        return(lapply(obj, .sanitize_facet_layer))
-    }
-    if (!inherits(obj, "LayerInstance")) {
-        return(obj)
-    }
-    ly_clone <- structure(
-        list2env(as.list.environment(obj, all.names = TRUE),
-                 parent = parent.env(obj)),
-        class = class(obj)
-    )
-    if (!isTRUE(.subset2(ly_clone, ".ggtree_panel_safe"))) {
-        orig_inner <- environment(obj$compute_geom_1)$f
-        if (is.function(orig_inner)) {
-            ly_clone$compute_geom_1 <- function(self, data) {
-                if (is.data.frame(data) && nrow(data) > 0L && is.factor(data$PANEL)) {
-                    orig_lv <- levels(data$PANEL)
-                    if (length(orig_lv) > length(unique(data$PANEL))) {
-                        data$PANEL <- droplevels(data$PANEL)
-                        res <- orig_inner(data = data, self = self)
-                        if (is.data.frame(res) && "PANEL" %in% names(res)) {
-                            res$PANEL <- factor(as.character(res$PANEL), levels = orig_lv)
-                        }
-                        return(res)
-                    }
-                }
-                orig_inner(data = data, self = self)
+## ggplot2 computes geom widths across split(PANEL, drop = FALSE).
+## An unused factor level contributes a spurious resolution of one.
+## Use actual integer panel IDs during computation (droplevels would
+## renumber them), then restore the layout factor before drawing.
+.tree_facet_grid <- function(...) {
+    grid <- facet_grid(...)
+    ggplot2::ggproto(NULL, grid,
+        map_data = function(data, layout, params) {
+            data <- ggplot2::FacetGrid$map_data(data, layout, params)
+            if (is.factor(data$PANEL)) data$PANEL <- as.integer(data$PANEL)
+            data
+        },
+        finish_data = function(data, layout, x_scales, y_scales, params) {
+            if (length(data$PANEL)) {
+                data$PANEL <- layout$PANEL[match(data$PANEL, layout$PANEL)]
             }
-            ly_clone$.ggtree_panel_safe <- TRUE
+            data
         }
-    }
-    ly_clone
+    )
 }
-
 
 .add_panel_to_data <- function(p, index, panel){
     for (idx in index) {
@@ -227,11 +212,10 @@ add_panel <- function(p, panel, align = c("y", "x")) {
             if (!panel %in% levels(lys_data$.panel)) {
                 levels(lys_data$.panel) <- c(levels(lys_data$.panel), panel)
             }
-            ## Shallow-clone the LayerInstance environment so reusing a base
-            ## plot `p0` does not mutate `p0$layers` in place while keeping
-            ## direct `.subset2(layer, ...)` fields intact.
-            ly_clone <- .sanitize_facet_layer(ly)
-            ly_clone$data <- lys_data
+            ## Keep layer-local fields available without mutating the source.
+            fields <- as.list(ly, inherit = FALSE)
+            fields$data <- lys_data
+            ly_clone <- do.call(ggplot2::ggproto, c(list(NULL, ly), fields), quote = TRUE)
             p$layers[[idx]] <- ly_clone
         }
     }

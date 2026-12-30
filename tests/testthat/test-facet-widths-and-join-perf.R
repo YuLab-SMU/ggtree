@@ -387,3 +387,15 @@ test_that("native widths keep tree facets editable", {
     expect_equal(ggplot_build(r)$layout$layout$COL, 1:3)
     expect_equal(sum(grepl("^strip-t-", ggplotGrob(r)$layout$name)), 3L)
 })
+
+test_that("direct geom_col ignores unused panels without changing panel IDs", {
+    p <- ggtree:::add_panel(ggtree(ape::rtree(8)), "Rate", align = "x")
+    df <- data.frame(x = seq(0, 100, by = 10), y = 1:11,
+                     .panel = factor("Rate", levels = c("Tree", "Rate")))
+    q <- p + geom_col(data = df, aes(x, y), inherit.aes = FALSE)
+    expect_silent(b <- ggplot_build(q))
+    bars <- b$data[[length(q$layers)]]
+    expect_equal(bars$xmax - bars$xmin, rep(9, 11))
+    expect_identical(bars$PANEL, rep(b$layout$layout$PANEL[2], 11))
+    expect_silent(ggplotGrob(q))
+})
