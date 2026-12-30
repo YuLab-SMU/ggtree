@@ -189,3 +189,55 @@ test_that("geom_strip reports taxa split across trees", {
     expect_error(ggtree(trees) + geom_strip("a1", "b1", label = "x") + facet_wrap(~.id),
                  "Requested taxa pair does not co-occur within any single tree")
 })
+
+test_that("subset filters unmatched annotations before clade and highlight validation", {
+    set.seed(0)
+    trs <- structure(list(A = ape::rtree(5), B = ape::rtree(3)), class = "treedataList")
+    ann <- data.frame(node = c(7L, 999L), clade = c("good", "junk"))
+    p <- ggtree(trs) + facet_wrap(~.id, scales = "free")
+    local_keep <- 7L
+    lab <- ggplot_build(p + geom_cladelab(data = ann,
+        mapping = aes(node = node, label = clade, subset = node != 999L)))
+    expect_equal(lab$data[[3]]$label, "good")
+    expect_equal(as.integer(lab$data[[3]]$PANEL), 1L)
+    hi <- ggplot_build(p + geom_hilight(data = ann,
+        mapping = aes(node = node, subset = node %in% local_keep)))
+    expect_equal(as.integer(hi$data[[3]]$PANEL), 1L)
+    joined <- ggplot_build(p + geom_cladelab(data = ann,
+        mapping = aes(node = node, label = clade, subset = !isTip & node %in% local_keep)))
+    expect_equal(joined$data[[3]]$label, "good")
+    empty <- p + geom_hilight(data = ann, mapping = aes(node = node, subset = node < 0))
+    expect_length(empty$layers, length(p$layers))
+    expect_error(p + geom_cladelab(data = ann,
+        mapping = aes(node = node, label = clade, subset = node > 0)), "clade node id 999")
+    expect_error(p + geom_hilight(data = ann, mapping = aes(node = node)), "clade node id 999")
+})
+
+test_that("missing facet values stay distinct from literal NA in single and composite keys", {
+    set.seed(727)
+    a <- fortify(ape::rtree(4))
+    b <- fortify(ape::rtree(4))
+    a$cohort <- "C1"
+    b$cohort <- NA_character_
+    layer <- geom_cladelab(node = 6L, label = "x")
+    p <- ggtree(rbind(a, b)) + layer + facet_wrap(~cohort, scales = "free")
+    built <- ggplot_build(p)
+    expect_equal(as.integer(built$data[[3]]$PANEL), 1:2)
+    for (i in 1:2) {
+        single <- ggplot_build(ggtree(list(a, b)[[i]]) + layer)
+        expect_equal(built$data[[3]]$x[i], single$data[[3]]$x)
+        expect_equal(built$data[[4]]$y[i], single$data[[4]]$y)
+        expect_equal(built$data[[4]]$yend[i], single$data[[4]]$yend)
+    }
+
+    a$cohort <- "NA"
+    a$treat <- b$treat <- "T1"
+    ann <- data.frame(cohort = c(NA_character_, "NA"), node = 6L, lab = c("missing", "literal"))
+    p <- ggtree(rbind(a, b)) + facet_grid(cohort ~ treat) +
+        geom_cladelab(data = ann, mapping = aes(node = node, label = lab))
+    built <- ggplot_build(p)
+    labels <- built$data[[3]]
+    groups <- built$layout$layout$cohort[as.integer(labels$PANEL)]
+    expect_equal(labels$label[is.na(groups)], "missing")
+    expect_equal(labels$label[!is.na(groups)], "literal")
+})

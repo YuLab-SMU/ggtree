@@ -40,11 +40,13 @@ subset_quosure <- function(mapping, expr_txt) {
     if (length(group_cols) == 0L || nrow(df) == 0L) {
         return(rep("", nrow(df)))
     }
-    if (length(group_cols) == 1L) {
-        return(as.character(df[[group_cols]]))
-    }
-    cols_chr <- lapply(group_cols, function(col) as.character(df[[col]]))
-    do.call(paste, c(cols_chr, list(sep = "\r")))
+    # Length prefixes distinguish missing values from "NA" and keep
+    # composite keys unambiguous even when a value contains a separator.
+    keys <- lapply(group_cols, function(col) {
+        value <- as.character(df[[col]])
+        paste0(nchar(value, keepNA = TRUE), ":", value)
+    })
+    do.call(paste0, keys)
 }
 
 .detect_tree_group_cols <- function(trdf, plot = NULL) {
@@ -133,7 +135,8 @@ subset_quosure <- function(mapping, expr_txt) {
     df[mask, , drop = FALSE]
 }
 
-.expand_tree_items <- function(items, trees, group_cols, node_col = "node", pair_match = NULL) {
+.expand_tree_items <- function(items, trees, group_cols, node_col = "node",
+                               pair_match = NULL, keep_unmatched = FALSE) {
     shared <- intersect(group_cols, names(items))
     missing_cols <- setdiff(group_cols, shared)
     if (!length(missing_cols) && is.null(pair_match)) return(items)
@@ -160,7 +163,15 @@ subset_quosure <- function(mapping, expr_txt) {
         }
         parts[[length(parts) + 1L]] <- part
     }
-    if (!all(matched)) {
+    if (keep_unmatched && !all(matched)) {
+        # A subset may refer to joined tree columns. Preserve unmatched
+        # rows until .prepare_multitree_clade_items validates the survivors.
+        part <- items[!matched, , drop = FALSE]
+        for (col in missing_cols) {
+            part[[col]] <- trees[[col]][rep(NA_integer_, nrow(part))]
+        }
+        parts[[length(parts) + 1L]] <- part
+    } else if (!all(matched)) {
         if (!is.null(pair_match)) {
             abort("ERROR: Requested taxa pair does not co-occur within any single tree.")
         }
@@ -179,7 +190,8 @@ subset_quosure <- function(mapping, expr_txt) {
 
 .merge_clade_userdata <- function(user_df, tree_df, node_col, group_cols = character()) {
     t_df <- as.data.frame(tree_df, stringsAsFactors = FALSE)
-    u_df <- .expand_tree_items(as.data.frame(user_df), t_df, group_cols, node_col)
+    u_df <- .expand_tree_items(as.data.frame(user_df), t_df, group_cols, node_col,
+                               keep_unmatched = TRUE)
     join_x <- c(group_cols, node_col)
     join_y <- c(group_cols, "node")
 
