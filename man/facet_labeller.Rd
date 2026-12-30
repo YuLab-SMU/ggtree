@@ -7,15 +7,15 @@
 facet_labeller(p, label)
 }
 \arguments{
-\item{p}{facet_plot output}
+\item{p}{ggplot or ggtree object}
 
-\item{label}{new labels of facet panels}
+\item{label}{named character vector mapping original facet values to new labels before strip formatting}
 }
 \value{
 ggplot object
 }
 \description{
-function to relable selected panels created by 'geom_facet' or 'facet-plot'
+Relabel column strips, or row strips when there are no column facets.
 }
 \author{
 Guangchuang Yu

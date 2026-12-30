@@ -1,30 +1,52 @@
-##' function to relable selected panels created by 'geom_facet' or 'facet-plot'
+##' Relabel column strips, or row strips when there are no column facets.
 ##'
 ##' 
 ##' @title facet_labeller
-##' @param p facet_plot output
-##' @param label new labels of facet panels
+##' @param p ggplot or ggtree object
+##' @param label named character vector mapping original facet values to new labels before strip formatting
 ##' @return ggplot object
 ##' @importFrom ggplot2 as_labeller
 ##' @export
 ##' @author Guangchuang Yu
 facet_labeller <- function(p, label) {
-    ## .panel <- panel_col_var(p)
-    ## lbs <- panel_col_levels(p)
-    lbs  <-  levels(p$data$.panel)
-    names(lbs)  <-  lbs
-    label <- label[names(label) %in% lbs]
-    lbs[names(label)]  <-  label
+    params <- p$facet$params
+    if (!length(params$cols) && !length(params$rows) && !length(params$facets))
+        return(p)
 
-    panel_labeller <- function(variable, value) {
-        return(lbs[value])
+    lbs <- attr(p, "facet_labels")
+    label <- label[!is.na(names(label)) & nzchar(names(label))]
+    if (!length(label)) return(p)
+    lbs[names(label)] <- as.character(label)
+
+    ## Work on the evaluated strip values, including layer-only and computed
+    ## facets. Keep the original formatter and avoid chaining replacements.
+    original <- params$labeller
+    if (!is.null(attr(original, "ggtree_original")))
+        original <- attr(original, "ggtree_original")
+    columns_only <- length(params$cols) > 0L
+    relabel <- function(labels) {
+        if (columns_only && identical(attr(labels, "type"), "rows"))
+            return(ggplot2::label_value(labels))
+        for (i in seq_along(labels)) {
+            values <- as.character(labels[[i]])
+            key <- match(values, names(lbs))
+            hit <- !is.na(key)
+            if (any(hit)) {
+                values[hit] <- lbs[key[hit]]
+                labels[[i]] <- values
+            }
+        }
+        original(labels)
     }
-
-    p + facet_grid(cols=vars(factor(.data$.panel, levels=levels(p$data$.panel))),
-                   scales="free_x",labeller = as_labeller(lbs))
+    class(relabel) <- "labeller"
+    attr(relabel, "ggtree_original") <- original
+    params$labeller <- relabel
+    ## Facets are shared ggproto environments. Override only this plot's params.
+    parent <- p$facet
+    p$facet <- ggplot2::ggproto(NULL, parent, params = params)
+    attr(p, "facet_labels") <- lbs
+    p
 }
-
-
 
 ##' set relative widths (for column only) of facet plots
 ##'
@@ -62,17 +84,21 @@ facet_widths <- function(p, widths) {
 
 panel_col_var <- function(p) {
     m <- p$facet$params$cols[[1]]
+    if (is.null(m) && !is.null(p$facet$params$facets)) {
+        m <- p$facet$params$facets[[1]]
+    }
     if (is.null(m))
-        return(m)
+        return(NULL)
 
-    # quo_name() works for most of the cases, but fails for cases like `factor(.data$Species)`.
-    
-    ## rlang::quo_name(m)
-    rlang::quo_text(m) |>
-        sub(",.*", "", x=_) |>
-        sub(".*\\(", "", x=_) |>
-        sub("\\)", "", x=_) |>
-        sub(".data\\$", "", x=_)
+    # Collapse multi-line quo_text output so long factor(..., levels = ...) expressions
+    # do not wrap at 60 characters.
+    txt <- paste(rlang::quo_text(m, width = 500L), collapse = " ")
+    txt |>
+        sub(",.*", "", x = _) |>
+        sub(".*\\(", "", x = _) |>
+        sub("\\).*", "", x = _) |>
+        sub("\\.data\\$", "", x = _) |>
+        trimws()
 }
 
 panel_col_levels <- function(p) {
@@ -83,26 +109,52 @@ panel_col_levels <- function(p) {
 ##' @importFrom rlang .data
 add_panel <- function(p, panel, align = c("y", "x")) {
     align <- match.arg(align)
+    prev_lbs <- attr(p, "facet_labels")
     df <- p$data
     if (is.null(df[[".panel"]])) {
-        df[[".panel"]] <- factor("Tree")
+        df[[".panel"]] <- factor(rep("Tree", nrow(df)))
     }
-    levels(df$.panel) %<>% c(., panel)
+    if (!panel %in% levels(df$.panel)) {
+        levels(df$.panel) <- c(levels(df$.panel), panel)
+    }
+    lv_now <- levels(df$.panel)
     p$data <- df
     p <- .add_panel_for_another_layers(p, panel)
-    if (align == "y") {
-        #p + facet_grid(.~.panel, scales="free_x")
-        p + facet_grid(cols=vars(factor(.data$.panel, levels=levels(df$.panel))),
-                       scales="free_x")
-    } else {
-        p + facet_grid(rows=vars(factor(.data$.panel, levels=levels(df$.panel))),
-                       scales="free_y")
+
+    lab_arg <- "label_value"
+    if (!is.null(prev_lbs)) {
+        lbs_merged <- stats::setNames(lv_now, lv_now)
+        keep_prev <- intersect(names(prev_lbs), lv_now)
+        lbs_merged[keep_prev] <- prev_lbs[keep_prev]
+        lab_arg <- as_labeller(lbs_merged)
     }
+
+    ## Fixed-aspect coordinates (e.g. unrooted trees) cannot use
+    ## independent position scales. Keep their coordinate system intact.
+    scales <- if (!p$coordinates$is_free()) {
+        "fixed"
+    } else if (align == "y") {
+        "free_x"
+    } else {
+        "free_y"
+    }
+    res <- if (align == "y") {
+        p + .tree_facet_grid(cols = vars(factor(.data$.panel, levels = lv_now)),
+                       scales = scales, labeller = lab_arg)
+    } else {
+        p + .tree_facet_grid(rows = vars(factor(.data$.panel, levels = lv_now)),
+                       scales = scales, labeller = lab_arg)
+    }
+    if (!is.null(prev_lbs)) {
+        attr(res, "facet_labels") <- lbs_merged
+    }
+    res
 }
 
 
 .add_panel_for_another_layers <- function(p, panel){
-    flag <- !grepl("^stat_tree", names(p$layers))
+    flag <- rep(TRUE, length(p$layers))
+    if (!is.null(names(p$layers))) flag <- !grepl("^stat_tree", names(p$layers))
     if (any(flag)){
         p <- .add_panel_to_data(p, which(flag), panel)
     }
@@ -110,18 +162,44 @@ add_panel <- function(p, panel, align = c("y", "x")) {
 }
 
 
-.add_panel_to_data <- function(p, index, panel){
-    lys <- p$layers[index]
-    for (i in seq(length(lys))){
-        lys_data <- lys[[i]]$data
-        if (!is.null(lys_data)){
-            if(is.null(lys_data[[".panel"]])){
-                lys_data[[".panel"]] <- factor("Tree")
+## ggplot2 computes geom widths across split(PANEL, drop = FALSE).
+## An unused factor level contributes a spurious resolution of one.
+## Use actual integer panel IDs during computation (droplevels would
+## renumber them), then restore the layout factor before drawing.
+.tree_facet_grid <- function(...) {
+    grid <- facet_grid(...)
+    ggplot2::ggproto(NULL, grid,
+        map_data = function(data, layout, params) {
+            data <- ggplot2::FacetGrid$map_data(data, layout, params)
+            if (is.factor(data$PANEL)) data$PANEL <- as.integer(data$PANEL)
+            data
+        },
+        finish_data = function(data, layout, x_scales, y_scales, params) {
+            if (length(data$PANEL)) {
+                data$PANEL <- layout$PANEL[match(data$PANEL, layout$PANEL)]
             }
-            levels(lys_data$.panel) %<>% c(., panel)
-            p$layers[index][[i]]$data <- lys_data 
+            data
+        }
+    )
+}
+
+.add_panel_to_data <- function(p, index, panel){
+    for (idx in index) {
+        ly <- p$layers[[idx]]
+        lys_data <- ly$data
+        if (is.data.frame(lys_data)) {
+            if (is.null(lys_data[[".panel"]])) {
+                lys_data[[".panel"]] <- factor(rep("Tree", nrow(lys_data)))
+            }
+            if (!panel %in% levels(lys_data$.panel)) {
+                levels(lys_data$.panel) <- c(levels(lys_data$.panel), panel)
+            }
+            ## Keep layer-local fields available without mutating the source.
+            fields <- as.list(ly, inherit = FALSE)
+            fields$data <- lys_data
+            ly_clone <- do.call(ggplot2::ggproto, c(list(NULL, ly), fields), quote = TRUE)
+            p$layers[[idx]] <- ly_clone
         }
     }
     return(p)
 }
-
