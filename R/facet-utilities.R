@@ -1,91 +1,59 @@
-##' function to relable selected panels created by 'geom_facet' or 'facet-plot'
+##' Relabel column strips, or row strips when there are no column facets.
 ##'
 ##' 
 ##' @title facet_labeller
-##' @param p facet_plot output
-##' @param label new labels of facet panels
+##' @param p ggplot or ggtree object
+##' @param label named character vector mapping original facet values to new labels before strip formatting
 ##' @return ggplot object
 ##' @importFrom ggplot2 as_labeller
 ##' @export
 ##' @author Guangchuang Yu
 facet_labeller <- function(p, label) {
-    has_panel_col <- is.data.frame(p$data) && !is.null(p$data[[".panel"]])
-    lbs_orig <- if (has_panel_col) {
-        if (is.factor(p$data$.panel)) levels(p$data$.panel) else unique(as.character(p$data$.panel))
-    } else {
-        panel_col_levels(p)
-    }
-    if (is.null(lbs_orig) || length(lbs_orig) == 0L) {
+    params <- p$facet$params
+    if (!length(params$cols) && !length(params$rows) && !length(params$facets))
         return(p)
-    }
-    prev_lbs <- attr(p, "facet_labels")
-    lbs <- stats::setNames(lbs_orig, lbs_orig)
-    if (!is.null(prev_lbs)) {
-        keep_prev <- intersect(names(prev_lbs), lbs_orig)
-        lbs[keep_prev] <- prev_lbs[keep_prev]
-    }
-    label <- label[names(label) %in% lbs_orig]
-    lbs[names(label)] <- label
 
-    safe_labeller <- as_labeller(function(x) {
-        chr <- as.character(x)
-        hit <- match(chr, names(lbs))
-        ifelse(is.na(hit), chr, unname(lbs[hit]))
-    })
+    lbs <- attr(p, "facet_labels")
+    label <- label[!is.na(names(label)) & nzchar(names(label))]
+    if (!length(label)) return(p)
+    lbs[names(label)] <- as.character(label)
 
-    is_row_facet <- !is.null(p$facet$params$rows) &&
-        length(p$facet$params$rows) > 0L &&
-        (is.null(p$facet$params$cols) || length(p$facet$params$cols) == 0L)
-
-    if (has_panel_col) {
-        res <- if (is_row_facet) {
-            p + facet_grid(rows = vars(factor(.data$.panel, levels = lbs_orig)),
-                           scales = "free_y", labeller = safe_labeller)
-        } else {
-            p + facet_grid(cols = vars(factor(.data$.panel, levels = lbs_orig)),
-                           scales = "free_x", labeller = safe_labeller)
+    ## Work on the evaluated strip values, including layer-only and computed
+    ## facets. Keep the original formatter and avoid chaining replacements.
+    original <- params$labeller
+    if (!is.null(attr(original, "ggtree_original")))
+        original <- attr(original, "ggtree_original")
+    columns_only <- length(params$cols) > 0L
+    relabel <- function(labels) {
+        if (!columns_only || !identical(attr(labels, "type"), "rows")) {
+            for (i in seq_along(labels)) {
+                values <- as.character(labels[[i]])
+                key <- match(values, names(lbs))
+                hit <- !is.na(key)
+                if (any(hit)) {
+                    values[hit] <- lbs[key[hit]]
+                    labels[[i]] <- values
+                }
+            }
         }
-        attr(res, "facet_labels") <- lbs
-        return(res)
+        original(labels)
     }
-
-    sc_mode <- if (isTRUE(p$facet$params$free$x) && isTRUE(p$facet$params$free$y)) {
-        "free"
-    } else if (isTRUE(p$facet$params$free$x)) {
-        "free_x"
-    } else if (isTRUE(p$facet$params$free$y)) {
-        "free_y"
-    } else {
-        "fixed"
-    }
-    res <- if (inherits(p$facet, "FacetWrap")) {
-        p + ggplot2::facet_wrap(
-            facets = p$facet$params$facets,
-            nrow = p$facet$params$nrow,
-            ncol = p$facet$params$ncol,
-            scales = sc_mode,
-            labeller = safe_labeller
-        )
-    } else {
-        p + facet_grid(
-            rows = p$facet$params$rows,
-            cols = p$facet$params$cols,
-            scales = sc_mode,
-            labeller = safe_labeller
-        )
-    }
-    attr(res, "facet_labels") <- lbs
-    res
+    class(relabel) <- "labeller"
+    attr(relabel, "ggtree_original") <- original
+    params$labeller <- relabel
+    ## Facets are shared ggproto environments. Override only this plot's params.
+    parent <- p$facet
+    p$facet <- ggplot2::ggproto(NULL, parent, params = params)
+    attr(p, "facet_labels") <- lbs
+    p
 }
-
-
 
 ##' set relative widths (for column only) of facet plots
 ##'
 ##' 
 ##' @title facet_widths
 ##' @param p ggplot or ggtree object
-##' @param widths relative widths of facet panels
+##' @param widths positive width multipliers in display order. For a single column variable, names can select original facet values. Use unnamed widths for multi-row wraps or multiple column variables.
 ##' @return ggplot object by redrawing the figure (not a modified version of input object)
 ##' @author Guangchuang Yu
 ##' @export
@@ -116,36 +84,27 @@ facet_widths <- function(p, widths) {
                  "where multiple panels share a column; pass an unnamed numeric vector of length ",
                  length(j), ".", call. = FALSE)
         }
-        .panel <- panel_col_levels(p)
-        ## Fall back to built$layout$layout when p$data is empty (layer-only data)
-        ## or when faceting uses a computed expression (e.g. `facet_grid(~ paste0("G", cyl))`)
-        if (is.null(.panel) || length(.panel) != length(j)) {
-            f_cols <- setdiff(names(lay), c("PANEL", "ROW", "COL", "SCALE_X", "SCALE_Y", "COORD"))
-            if (!is.null(lay) && "COL" %in% names(lay) && length(f_cols) > 0L) {
-                cols_seq <- sort(unique(lay$COL))
-                for (fc in rev(f_cols)) {
-                    per_col <- lapply(cols_seq, function(cid) unique(as.character(lay[[fc]][lay$COL == cid])))
-                    if (all(lengths(per_col) == 1L) && length(unique(unlist(per_col))) == length(j)) {
-                        .panel <- unlist(per_col, use.names = FALSE)
-                        break
-                    }
-                }
-            }
+        ## COL reflects the actual display order after evaluation, dropping
+        ## unused levels and applying the wrap direction.
+        vars <- if (inherits(p$facet, "FacetWrap")) p$facet$params$facets else p$facet$params$cols
+        keys <- intersect(names(vars), names(lay))
+        if (length(keys) != 1L || length(unique(lay$COL)) != length(j)) {
+            stop("Named widths require one facet column variable. Use unnamed widths.", call. = FALSE)
         }
-        if (!is.null(.panel) && length(.panel) == length(j)) {
-            unknown_nms <- setdiff(names(widths), .panel)
-            if (length(unknown_nms) > 0L) {
-                warning("Unknown facet panel name(s) in `widths` ignored: ",
-                        paste(unknown_nms, collapse = ", "), call. = FALSE)
-            }
-            w <- rep(1, length = length(.panel))
-            names(w) <- .panel
-            hit <- intersect(names(widths), .panel)
-            w[hit] <- widths[hit]
-            widths <- unname(w)
-        } else {
-            widths <- unname(widths)
+        .panel <- as.character(lay[[keys]][match(sort(unique(lay$COL)), lay$COL)])
+        if (anyDuplicated(.panel)) {
+            stop("Facet column names must be unique. Use unnamed widths.", call. = FALSE)
         }
+        unknown_nms <- setdiff(names(widths), .panel)
+        if (length(unknown_nms) > 0L) {
+            warning("Unknown facet panel name(s) in `widths` ignored: ",
+                    paste(unknown_nms, collapse = ", "), call. = FALSE)
+        }
+        w <- rep(1, length = length(.panel))
+        names(w) <- .panel
+        hit <- intersect(names(widths), .panel)
+        w[hit] <- widths[hit]
+        widths <- unname(w)
     }
 
     if (length(widths) != length(j) && length(widths) != 1L) {
@@ -177,16 +136,6 @@ panel_col_var <- function(p) {
         trimws()
 }
 
-panel_col_levels <- function(p) {
-    v <- panel_col_var(p)
-    if (is.null(v) || !is.data.frame(p$data) || !v %in% names(p$data)) {
-        return(if (is.data.frame(p$data)) levels(p$data$.panel) else NULL)
-    }
-    col <- p$data[[v]]
-    lv <- levels(col)
-    if (!is.null(lv)) lv else as.character(sort(unique(col)))
-}
-
 ##' @importFrom ggplot2 facet_grid vars
 ##' @importFrom rlang .data
 add_panel <- function(p, panel, align = c("y", "x")) {
@@ -194,7 +143,7 @@ add_panel <- function(p, panel, align = c("y", "x")) {
     prev_lbs <- attr(p, "facet_labels")
     df <- p$data
     if (is.null(df[[".panel"]])) {
-        df[[".panel"]] <- factor("Tree")
+        df[[".panel"]] <- factor(rep("Tree", nrow(df)))
     }
     if (!panel %in% levels(df$.panel)) {
         levels(df$.panel) <- c(levels(df$.panel), panel)
@@ -211,12 +160,21 @@ add_panel <- function(p, panel, align = c("y", "x")) {
         lab_arg <- as_labeller(lbs_merged)
     }
 
+    ## Fixed-aspect coordinates (e.g. unrooted trees) cannot use
+    ## independent position scales. Keep their coordinate system intact.
+    scales <- if (!p$coordinates$is_free()) {
+        "fixed"
+    } else if (align == "y") {
+        "free_x"
+    } else {
+        "free_y"
+    }
     res <- if (align == "y") {
         p + facet_grid(cols = vars(factor(.data$.panel, levels = lv_now)),
-                       scales = "free_x", labeller = lab_arg)
+                       scales = scales, labeller = lab_arg)
     } else {
         p + facet_grid(rows = vars(factor(.data$.panel, levels = lv_now)),
-                       scales = "free_y", labeller = lab_arg)
+                       scales = scales, labeller = lab_arg)
     }
     if (!is.null(prev_lbs)) {
         attr(res, "facet_labels") <- lbs_merged
@@ -226,7 +184,8 @@ add_panel <- function(p, panel, align = c("y", "x")) {
 
 
 .add_panel_for_another_layers <- function(p, panel){
-    flag <- !grepl("^stat_tree", names(p$layers))
+    flag <- rep(TRUE, length(p$layers))
+    if (!is.null(names(p$layers))) flag <- !grepl("^stat_tree", names(p$layers))
     if (any(flag)){
         p <- .add_panel_to_data(p, which(flag), panel)
     }
@@ -276,7 +235,7 @@ add_panel <- function(p, panel, align = c("y", "x")) {
         lys_data <- ly$data
         if (is.data.frame(lys_data)) {
             if (is.null(lys_data[[".panel"]])) {
-                lys_data[[".panel"]] <- factor("Tree")
+                lys_data[[".panel"]] <- factor(rep("Tree", nrow(lys_data)))
             }
             if (!panel %in% levels(lys_data$.panel)) {
                 levels(lys_data$.panel) <- c(levels(lys_data$.panel), panel)

@@ -276,3 +276,66 @@ test_that("overlaying geom_facet on an earlier panel, cumulative facet_labeller,
     expect_error(facet_widths(p_wrap2x2, c(T1 = 2, T3 = 0.5)), "multi-row")
     expect_silent(facet_widths(p_wrap2x2, c(2, 1)))
 })
+
+test_that("named widths follow displayed columns after reordering", {
+    skip_if_not_installed("ggplotify")
+    p <- ggplot(mtcars, aes(wt, mpg)) + geom_point()
+    grids <- list(
+        p + facet_grid(~factor(cyl, levels = c(8, 4, 6))),
+        p + facet_wrap(~cyl, nrow = 1, dir = "tr")
+    )
+    for (g in grids) {
+        w <- measure_pdf_panel_widths(facet_widths(g, c("8" = 3)))
+        expect_equal(w / min(w), c(3, 1, 1), tolerance = 1e-3)
+    }
+    expect_error(facet_widths(p + facet_grid(~cyl + gear), c("4" = 2)),
+                 "one facet column")
+})
+
+test_that("relabel preserves parameters and handles computed layer-only strips", {
+    p <- ggplot() + geom_point(data = mtcars, aes(wt, mpg)) +
+        facet_wrap(~paste0("C", cyl), nrow = 1, dir = "tr",
+                   strip.position = "bottom", drop = FALSE, labeller = label_both)
+    old <- p$facet$params
+    q <- facet_labeller(facet_labeller(p, c(C8 = "C6")), c(C6 = "Six"))
+    expect_identical(p$facet$params, old)
+    keep <- setdiff(names(old), "labeller")
+    expect_identical(q$facet$params[keep], old[keep])
+    labels <- data.frame(cyl = c("C8", "C6", "C4"))
+    expect_equal(q$facet$params$labeller(labels),
+                 label_both(data.frame(cyl = c("C6", "Six", "C4"))))
+    expect_silent(ggplotGrob(q))
+})
+
+test_that("matching row and column values do not cause cross-axis renames", {
+    p <- ggplot(mtcars, aes(wt, mpg)) + geom_point() +
+        facet_grid(gear ~ cyl, switch = "both", as.table = FALSE)
+    q <- facet_labeller(p, c("4" = "Four"))
+    labels <- data.frame(gear = "4")
+    attr(labels, "type") <- "rows"
+    expect_identical(q$facet$params$labeller(labels), label_value(labels))
+    expect_silent(ggplotGrob(q))
+})
+
+test_that("empty layer data and inherited layers can share a facet plot", {
+    p <- ggplot(mtcars, aes(wt, mpg)) + geom_point() +
+        geom_point(data = mtcars[0, ]) + coord_flip()
+    q <- ggtree:::add_panel(p, "extra")
+    expect_equal(nrow(q$layers[[2]]$data), 0L)
+    expect_false(".panel" %in% names(p$layers[[2]]$data))
+    expect_silent(ggplotGrob(q))
+})
+
+test_that("fixed aspect coordinates survive adding and relabelling panels", {
+    tr <- ape::read.tree(text = "((a:1,b:1):1,(c:1,d:1):1);")
+    p <- ggtree(tr) + coord_fixed(ratio = 2)
+    d <- data.frame(id = tr$tip.label, score = 1:4)
+    for (axis in c("x", "y")) {
+        q <- p + geom_facet(panel = "Score", data = d, geom = geom_point,
+                            mapping = aes(x = score, y = score), align = axis)
+        q <- facet_labeller(q, c(Score = "Value"))
+        expect_identical(q$coordinates$ratio, 2)
+        expect_false(q$facet$params$free$x || q$facet$params$free$y)
+        expect_silent(ggplotGrob(q))
+    }
+})
