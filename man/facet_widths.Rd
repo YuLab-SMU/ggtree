@@ -9,10 +9,10 @@ facet_widths(p, widths)
 \arguments{
 \item{p}{ggplot or ggtree object}
 
-\item{widths}{positive width multipliers in display order. For a single column variable, names can select original facet values. Use unnamed widths for multi-row wraps or multiple column variables.}
+\item{widths}{positive relative column widths in display order. For a single column variable, names can select original facet values. Use unnamed widths for multi-row wraps or multiple column variables.}
 }
 \value{
-ggplot object by redrawing the figure (not a modified version of input object)
+ggplot object with editable facets and relative panel widths
 }
 \description{
 set relative widths (for column only) of facet plots

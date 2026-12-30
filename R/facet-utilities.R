@@ -25,15 +25,15 @@ facet_labeller <- function(p, label) {
         original <- attr(original, "ggtree_original")
     columns_only <- length(params$cols) > 0L
     relabel <- function(labels) {
-        if (!columns_only || !identical(attr(labels, "type"), "rows")) {
-            for (i in seq_along(labels)) {
-                values <- as.character(labels[[i]])
-                key <- match(values, names(lbs))
-                hit <- !is.na(key)
-                if (any(hit)) {
-                    values[hit] <- lbs[key[hit]]
-                    labels[[i]] <- values
-                }
+        if (columns_only && identical(attr(labels, "type"), "rows"))
+            return(ggplot2::label_value(labels))
+        for (i in seq_along(labels)) {
+            values <- as.character(labels[[i]])
+            key <- match(values, names(lbs))
+            hit <- !is.na(key)
+            if (any(hit)) {
+                values[hit] <- lbs[key[hit]]
+                labels[[i]] <- values
             }
         }
         original(labels)
@@ -53,8 +53,8 @@ facet_labeller <- function(p, label) {
 ##' 
 ##' @title facet_widths
 ##' @param p ggplot or ggtree object
-##' @param widths positive width multipliers in display order. For a single column variable, names can select original facet values. Use unnamed widths for multi-row wraps or multiple column variables.
-##' @return ggplot object by redrawing the figure (not a modified version of input object)
+##' @param widths positive relative column widths in display order. For a single column variable, names can select original facet values. Use unnamed widths for multi-row wraps or multiple column variables.
+##' @return ggplot object with editable facets and relative panel widths
 ##' @author Guangchuang Yu
 ##' @export
 ##' @importFrom ggplot2 ggplot_gtable
@@ -64,34 +64,23 @@ facet_widths <- function(p, widths) {
             any(!is.finite(widths) | widths <= 0)) {
         stop("`widths` must be a vector of positive finite numbers.", call. = FALSE)
     }
-    built <- ggplot_build(p)
-    gt <- ggplot_gtable(built)
-    ## ggplot2 < 3.5 named grid panels `panel-<ROW>-<COL>`, whereas ggplot2 >= 3.5 / 4.0
-    ## names them `panel-<COL>-<ROW>` (#685). Unique sorted gtable `l` positions of all
-    ## `panel-*` cells give the exact left-to-right facet column indices across all
-    ## ggplot2 versions, multi-row facet_grid, and facet_wrap layouts.
-    panel_idx <- grep("^panel(-[0-9]+)+$", gt$layout$name)
-    j <- sort(unique(gt$layout$l[panel_idx]))
-    if (length(j) == 0L) {
-        stop("No facet panel columns found in plot gtable.", call. = FALSE)
-    }
-
+    lay <- ggplot_build(p)$layout$layout
+    cols <- sort(unique(lay$COL))
+    n <- length(cols)
     if (!is.null(names(widths))) {
-        lay <- built$layout$layout
-        if (inherits(p$facet, "FacetWrap") && !is.null(lay) &&
-                "ROW" %in% names(lay) && max(lay$ROW) > 1L) {
+        if (inherits(p$facet, "FacetWrap") && max(lay$ROW) > 1L) {
             stop("Named `widths` cannot target individual panels of a multi-row `facet_wrap()` ",
                  "where multiple panels share a column; pass an unnamed numeric vector of length ",
-                 length(j), ".", call. = FALSE)
+                 n, ".", call. = FALSE)
         }
         ## COL reflects the actual display order after evaluation, dropping
         ## unused levels and applying the wrap direction.
         vars <- if (inherits(p$facet, "FacetWrap")) p$facet$params$facets else p$facet$params$cols
         keys <- intersect(names(vars), names(lay))
-        if (length(keys) != 1L || length(unique(lay$COL)) != length(j)) {
+        if (length(keys) != 1L) {
             stop("Named widths require one facet column variable. Use unnamed widths.", call. = FALSE)
         }
-        .panel <- as.character(lay[[keys]][match(sort(unique(lay$COL)), lay$COL)])
+        .panel <- as.character(lay[[keys]][match(cols, lay$COL)])
         if (anyDuplicated(.panel)) {
             stop("Facet column names must be unique. Use unnamed widths.", call. = FALSE)
         }
@@ -107,14 +96,12 @@ facet_widths <- function(p, widths) {
         widths <- unname(w)
     }
 
-    if (length(widths) != length(j) && length(widths) != 1L) {
+    if (length(widths) != n && length(widths) != 1L) {
         stop("Length of `widths` (", length(widths),
-             ") must match the number of facet columns (", length(j), ").",
+             ") must match the number of facet columns (", n, ").",
              call. = FALSE)
     }
-    gt$widths[j] <- gt$widths[j] * widths
-    check_installed('ggplotify', 'for `facet_widths()`.')
-    return(ggplotify::as.ggplot(gt))
+    p + ggplot2::theme(panel.widths = grid::unit(widths, "null"))
 }
 
 panel_col_var <- function(p) {

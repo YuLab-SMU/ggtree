@@ -26,7 +26,6 @@ measure_pdf_panel_widths <- function(p) {
 }
 
 test_that("facet_widths sets exact physical column ratios under ggplot2 4.0 (#685)", {
-    testthat::skip_if_not_installed("ggplotify")
 
     set.seed(123)
     tr <- ape::rtree(15)
@@ -207,7 +206,6 @@ test_that("vectorized gheatmap preserves tile geometry, collapsed-clade rows, an
 })
 
 test_that("overlaying geom_facet on an earlier panel, cumulative facet_labeller, and layer-only expression facet_widths work", {
-    testthat::skip_if_not_installed("ggplotify")
 
     tr <- ape::rtree(10)
     p0 <- ggtree(tr)
@@ -278,7 +276,6 @@ test_that("overlaying geom_facet on an earlier panel, cumulative facet_labeller,
 })
 
 test_that("named widths follow displayed columns after reordering", {
-    skip_if_not_installed("ggplotify")
     p <- ggplot(mtcars, aes(wt, mpg)) + geom_point()
     grids <- list(
         p + facet_grid(~factor(cyl, levels = c(8, 4, 6))),
@@ -338,4 +335,55 @@ test_that("fixed aspect coordinates survive adding and relabelling panels", {
         expect_false(q$facet$params$free$x || q$facet$params$free$y)
         expect_silent(ggplotGrob(q))
     }
+})
+
+test_that("expression facets assign widths to C, A, B in display order", {
+    df <- data.frame(g = rep(c("A", "B", "C"), each = 3), x = 1:9, y = 1:9,
+                     rank = rep(c(2, 3, 1), each = 3))
+    p <- ggplot(df, aes(x, y)) + geom_point()
+    for (facet in list(facet_grid(~factor(g, levels = c("C", "A", "B"))),
+                       facet_grid(~reorder(g, rank)))) {
+        q <- facet_widths(p + facet, c(C = 3, A = 1, B = 2))
+        w <- measure_pdf_panel_widths(q)
+        expect_equal(w / min(w), c(3, 1, 2), tolerance = 1e-3)
+    }
+})
+
+test_that("grid and wrap settings survive renaming and row strips stay literal", {
+    df <- data.frame(row_g = rep(c("A", "B"), each = 3),
+                     col_g = rep(c("A", "B", "C"), 2), x = 1:6, y = 1:6)
+    p <- ggplot(df, aes(x, y)) + geom_point()
+    for (facet in list(facet_grid(~col_g, space = "free_x", switch = "x",
+                                   margins = TRUE, drop = FALSE, axes = "all"),
+                       facet_wrap(~col_g, ncol = 2, dir = "v", strip.position = "bottom"))) {
+        old <- facet$params
+        q <- facet_labeller(p + facet, c(A = "Column A"))
+        keep <- setdiff(names(old), "labeller")
+        expect_identical(q$facet$params[keep], old[keep])
+        expect_silent(ggplotGrob(q))
+    }
+    q <- facet_labeller(p + facet_grid(row_g ~ col_g), c(A = "Column A"))
+    gt <- ggplotGrob(q)
+    strip_text <- function(name) {
+        strip <- gt$grobs[[match(name, gt$layout$name)]]
+        unlist(lapply(strip$grobs[[1]]$children, function(g) g$children[[1]]$label),
+               use.names = FALSE)
+    }
+    expect_equal(strip_text("strip-t-1"), "Column A")
+    expect_equal(strip_text("strip-r-1"), "A")
+})
+
+test_that("native widths keep tree facets editable", {
+    tr <- ape::rtree(8)
+    d <- data.frame(id = tr$tip.label, score = 1:8)
+    point_panel <- function(name) {
+        geom_facet(panel = name, data = d, geom = geom_point, mapping = aes(x = score))
+    }
+    p <- ggtree(tr) + point_panel("A")
+    q <- facet_widths(p, c(A = 2))
+    expect_identical(q$facet, p$facet)
+    expect_equal(q$theme$panel.widths, grid::unit(c(1, 2), "null"))
+    r <- facet_labeller(q, c(A = "First")) + point_panel("B")
+    expect_equal(ggplot_build(r)$layout$layout$COL, 1:3)
+    expect_equal(sum(grepl("^strip-t-", ggplotGrob(r)$layout$name)), 3L)
 })
