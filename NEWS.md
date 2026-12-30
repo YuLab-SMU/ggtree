@@ -17,25 +17,19 @@
 
 -->
 
-# ggtree 4.5.2.010
-+ `ggtree()` honours the `bl_scale` attribute of the `phylo` in a `treedata`, so a `treedata` converted from an hclust-like object plots and round-trips like the original object (2026-12-21, Mon)
-+ `geom_transition()` draws discrete state transitions along tree branches as arrows or curves, optionally filtered by node support (`prob`, `min_prob`) and labelled at the new state; `transition_summary()` counts directed parent-to-child transitions and can return a transition matrix (2026-12-20, Sun)
-+ `inset()` now draws every inset with `ggpp::geom_plot()` (Cartesian and polar layouts), so the inset is centred at the node consistently, appears only in the Tree panel of faceted plots, and no longer needs the Cartesian-only `ggimage::geom_subview()` path (2026-12-20, Sun)
-+ `facet_plot()` and `geom_facet()` gain `align = "x"` to stack an annotation panel below the tree sharing its x axis (useful for time series on a time-scaled tree); `align = "y"` keeps the classic tip-aligned panel (2026-12-20, Sun)
-+ `ggnetwork()` now supports `layout = "slanted"` for explicit networks: straight backbone connections and straight (curvature 0) hybrid-minor edges by default (2026-12-19, Sat)
-+ `ggnetwork()` now plots split `tidytree::tidynetwork` objects using the equal-angle layout, `geom_split_edge()` and `coord_fixed()`; `geom_split_edge()` draws and restyles split edges from the stored edge table (2026-12-19, Sat)
-+ `geom_tiplab()` labels rotate outwards on split networks because the split layout now provides a tip's neighbour as its `parent` (2026-12-19, Sat)
-+ `ggnetwork()` plots explicit `tidytree::tidynetwork` objects using `treelayout::network_layout()`, with the backbone drawn by `geom_tree()` and `hybrid_minor` edges drawn as curves (2026-12-19, Sat)
-+ `geom_hybrid_edge()` draws `hybrid_minor` edges from the edge table stored on a `ggnetwork()` plot (or an explicit edge geometry table) and can be restyled with normal ggplot2 aesthetics (2026-12-19, Sat)
-+ `open_tree()`, `layout_fan()` and `ggtree(layout = "fan")` now give the tips the requested `360 - open.angle` span. Small trees used to come out narrower (150 instead of 180 degrees on 6 tips at `open.angle = 180`). The opening is never narrower than the widest gap between adjacent displayed terminals (for an ordinary n-tip tree, `360/n` degrees), so a smaller requested opening is widened to that minimum and the first and last tips stay apart (2026-12-19, Sat)
-+ `ggplot_build()` caches the built plot in the plot's environment while the data, layers, scales, theme, coordinates, facets, labels and guides are unchanged, and rebuilds a newly appended layer of an otherwise unchanged plot without rebuilding the existing layers (2026-12-17, Thu)
-+ `print.ggtree()` reuses the cached build and, for the same device and size, the cached gtable, so repeated `print()`/`ggsave()` of the same plot skips the rebuild (2026-12-17, Thu)
+# ggtree 4.5.3
 
-# ggtree 4.5.2.002
-+ `geom_cladelab()` and `geom_striplab()` now pass `layout` to `build_text_layer()` in the `geom = "shadowtext"` branch; the missing argument made every shadowtext clade/strip label fail with `argument "layout" is missing` (breaks `MicrobiotaProcess::ggdiffclade()`) (2026-12-17, Thu)
-
-+ new `layout = "crown"` (also `crownize()` and `layout_crown()`) draws a tree on an arch with two horizontal flanks and a semicircular crown; `coord_crown()` keeps labels horizontal on the flanks and radial in the crown and gives `distance()` so straight-edge layers such as `geom_hilight()`, `geom_cladelab()` and `geom_strip()` follow the arch (2026-12-17, Thu)
-+ `coord_spiral()` moved to ggfun and now works on any ggplot2 plot: `theta` chooses which aesthetic is wound onto the angle (`"x"` by default, as in `coord_polar()`; `"y"` for a tree), and the ranges are read from the panel scales at draw time; `spiralize()`, `layout_spiral()` and `ggtree(..., layout = "spiral")` keep the tree layout and pin the tree's own ranges (2026-12-17, Thu)
++ `facet_widths()` now uses ggplot2's native panel sizing, resolves named widths in display order and keeps facets editable after resizing (2026-12-30, Wed, #685)
++ Faceted annotations with multiple trees that reuse node IDs now keep clade bounds, highlights, strip/clade labels and tip labels within each tree's panel, including when the facet is added after the annotation layer (2026-12-30, Wed, #603)
++ `%+>%` ignores `NA` annotation keys instead of matching internal tree nodes, and `gheatmap()` aligns named `custom_column_labels` with the displayed column order when `colnames_level` reorders columns; both are faster on large data (2026-12-30, Wed)
++ `facet_plot()` and `geom_facet()` gain `align = "x"` to stack a panel below the tree sharing its x axis; `inset()` now places insets consistently across Cartesian and polar layouts and shows them only in the Tree panel of faceted plots (2026-12-20, Sun)
++ New `layout = "crown"` (`crownize()`, `layout_crown()` and `coord_crown()`) draws a tree with horizontal flanks and a semicircular crown; highlights, clade and strip layers follow the arch. `coord_spiral()` now works with any ggplot2 plot (2026-12-17, Thu)
++ `geom_transition()` draws discrete state transitions along tree branches, and `transition_summary()` summarises parent-to-child transitions (2026-12-20, Sun)
++ `ggnetwork()` supports explicit `tidytree::tidynetwork` objects, split networks and `layout = "slanted"`, with new `geom_hybrid_edge()` and `geom_split_edge()` layers (2026-12-19, Sat)
++ Fan layouts now span the requested `360 - open.angle` and widen openings that are too small to the widest gap between adjacent tips (2026-12-19, Sat)
++ `ggtree()` honours the `bl_scale` branch-length convention on `treedata` objects, so trees converted from hclust-like objects round-trip through `treeio::as.phylo()` (2026-12-21, Mon)
++ `ggplot_build()` and `print.ggtree()` cache unchanged builds and gtables, speeding up repeated printing and `ggsave()` (2026-12-17, Thu)
++ `geom_cladelab()` and `geom_striplab()` with `geom = "shadowtext"` no longer fail with `argument "layout" is missing` (breaks `MicrobiotaProcess::ggdiffclade()`) (2026-12-17, Thu)
 
 # ggtree 4.5.2
 
