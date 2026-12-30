@@ -444,40 +444,87 @@ ggplot_add.cladelabel <- function(object, plot, object_name, ...) {
         labelcolor <- "black"
     }
 
+    clade_items <- data.frame(
+        node = object$node,
+        label = object$label,
+        offset = rep(object$offset, length(object$node)),
+        offset.text = rep(object$offset + object$offset.text, length(object$node)),
+        align = rep(object$align, length(object$node)),
+        angle = rep(object$angle, length(object$node)),
+        horizontal = rep(object$horizontal, length(object$node)),
+        stringsAsFactors = FALSE
+    )
+    clade_items$extend <- rep(list(object$extend), nrow(clade_items))
+    group_cols_cl <- .detect_tree_group_cols(plot$data, plot = plot)
+    clade_items <- .prepare_multitree_clade_items(plot$data, clade_items,
+                                                  group_cols = group_cols_cl, plot = plot)
+
     if (layout %in% c("unrooted", "daylight", "ape", "equal_angle", "tree_and_leaf")) {
-        textdata <- build_cladelabel_df2(
-            trdf = plot$data,
-            nodeids = object$node,
-            label = object$label,
-            offset = rep(object$offset + object$offset.text, length(object$node)),
-            align = rep(object$align, length(object$node)),
-            angle = rep(object$angle, length(object$node)),
-            horizontal = rep(object$horizontal, length(object$node))
-        )
-        bardata <- build_cladebar_df2(
-            trdf = plot$data,
-            nodeids = object$node,
-            offset = rep(object$offset, length(object$node)),
-            align = rep(object$align, length(object$node))
-        )
+        textdata <- .partition_clade_build(plot$data, clade_items, function(tr_sub, it_sub) {
+            build_cladelabel_df2(
+                trdf = tr_sub,
+                nodeids = it_sub$node,
+                label = it_sub$label,
+                offset = it_sub$offset.text,
+                align = it_sub$align,
+                angle = it_sub$angle,
+                horizontal = it_sub$horizontal,
+                row_ids = it_sub$.__clade_row_id__
+            )
+        }, group_cols = group_cols_cl)
+        bardata <- .partition_clade_build(plot$data, clade_items, function(tr_sub, it_sub) {
+            build_cladebar_df2(
+                trdf = tr_sub,
+                nodeids = it_sub$node,
+                offset = it_sub$offset,
+                align = it_sub$align,
+                row_ids = it_sub$.__clade_row_id__
+            )
+        }, group_cols = group_cols_cl)
     } else {
-        textdata <- build_cladelabel_df(
-            trdf = plot$data,
-            nodeids = object$node,
-            label = object$label,
-            offset = rep(object$offset + object$offset.text, length(object$node)),
-            align = rep(object$align, length(object$node)),
-            angle = rep(object$angle, length(object$node)),
-            horizontal = rep(object$horizontal, length(object$node))
-        )
-        bardata <- build_cladebar_df(
-            trdf = plot$data,
-            nodeids = object$node,
-            offset = rep(object$offset, length(object$node)),
-            align = rep(object$align, length(object$node)),
-            extend = rep(list(object$extend), length(object$node))
-        )
+        built_pair <- .partition_clade_build(plot$data, clade_items, function(tr_sub, it_sub) {
+            b_sub <- .compute_clade_bounds_bulk(tr_sub, it_sub$node)
+            td <- build_cladelabel_df(
+                trdf = tr_sub,
+                nodeids = it_sub$node,
+                label = it_sub$label,
+                offset = it_sub$offset.text,
+                align = it_sub$align,
+                angle = it_sub$angle,
+                horizontal = it_sub$horizontal,
+                row_ids = it_sub$.__clade_row_id__,
+                bounds = b_sub
+            )
+            bd <- build_cladebar_df(
+                trdf = tr_sub,
+                nodeids = it_sub$node,
+                offset = it_sub$offset,
+                align = it_sub$align,
+                extend = it_sub$extend,
+                row_ids = it_sub$.__clade_row_id__,
+                bounds = b_sub
+            )
+            td$.__bar_x__ <- bd$x
+            td$.__bar_xend__ <- bd$xend
+            td$.__bar_y__ <- bd$y
+            td$.__bar_yend__ <- bd$yend
+            td
+        }, group_cols = group_cols_cl)
+        keep_bar_cols <- unique(c(".__bar_x__", ".__bar_xend__", ".__bar_y__", ".__bar_yend__",
+                                  "angle", ".ggtree_auto_angle", "node", group_cols_cl, ".id", ".panel"))
+        bardata <- built_pair[, intersect(keep_bar_cols, colnames(built_pair)), drop = FALSE]
+        names(bardata)[match(c(".__bar_x__", ".__bar_xend__", ".__bar_y__", ".__bar_yend__"),
+                             names(bardata))] <- c("x", "xend", "y", "yend")
+        textdata <- built_pair[, setdiff(colnames(built_pair),
+                                         c(".__bar_x__", ".__bar_xend__", ".__bar_y__", ".__bar_yend__")),
+                               drop = FALSE]
     }
+    if (!is.null(textdata) && any(clade_items$angle == "auto", na.rm = TRUE)) {
+        row_pos <- match(textdata$.__clade_row_id__, clade_items$.__clade_row_id__)
+        textdata$.ggtree_horizontal <- clade_items$horizontal[row_pos]
+    }
+    textdata$.__clade_row_id__ <- NULL
+    bardata$.__clade_row_id__ <- NULL
 
     object$color <- labelcolor
     text_params <- list(fontsize = object$fontsize, family = object$family, textcolour = labelcolor, hjust = object$hjust)
@@ -507,7 +554,6 @@ ggplot_add.cladelabel <- function(object, plot, object_name, ...) {
 ##' @method ggplot_add cladelab
 ##' @export
 ggplot_add.cladelab <- function(object, plot, object_name, ...){
-    #layout <- get("layout", envir=plot$plot_env)
     layout <- get_layout(plot)
     if (is.null(object$mapping) && (is.null(object$node) || is.null(object$label))){
         abort("mapping and node or label can't be NULL simultaneously, we can't get the
@@ -515,13 +561,14 @@ ggplot_add.cladelab <- function(object, plot, object_name, ...){
               and label in mapping, we will extract the node and label from tree data,
               or provide node and label!")
     }
+    group_cols <- .detect_tree_group_cols(plot$data, plot = plot)
     if (!is.null(object$mapping)){
         if (!"node" %in% names(object$mapping) || !"label" %in% names(object$mapping)){
             abort("when mapping is not NULL, the node and label should be set in mapping!")
         }
         if (is.null(object$data)){
             if (!is.null(object$mapping$subset)){
-                object$data <- subset(plot$data, eval(parse(text=quo_name(object$mapping$subset))))
+                object$data <- .eval_subset_quosure(plot$data, object$mapping$subset)
                 object$mapping <- object$mapping[names(object$mapping)!="subset"]
             }else{
                 abort("data and aesthetics subset in mapping are NULL simultaneously,
@@ -535,9 +582,16 @@ ggplot_add.cladelab <- function(object, plot, object_name, ...){
                     abort("Data function must return a data.frame")
                 }
             }else{
-                #trda <- plot$data[,!colnames(plot$data) %in% c("parent", "branch.length", "x", "y", "branch", "angle")]
-                samevars <- Reduce(intersect,list(extract_all_aes_var(object$mapping), colnames(plot$data), colnames(object$data)))
-                object$data <- merge(object$data, plot$data, by.x=quo_name(object$mapping$node), by.y="node", all.x=TRUE)
+                node_col <- as_name(object$mapping$node)
+                shared_gcols <- intersect(group_cols, colnames(object$data))
+                join_x <- c(shared_gcols, node_col)
+                join_y <- c(shared_gcols, "node")
+                samevars <- Reduce(intersect, list(extract_all_aes_var(object$mapping),
+                                                   setdiff(colnames(plot$data), unique(c(group_cols, "node"))),
+                                                   setdiff(colnames(object$data), join_x)))
+                object$data <- .merge_clade_userdata(object$data, plot$data,
+                                                     node_col = node_col,
+                                                     group_cols = group_cols)
                 if (length(samevars) > 0){
                     cli_alert_warning(text=c('The "', paste(samevars, collapse=", ") ,'" has(have) been found in tree data. You might need to 
                                  rename the variable(s) in the data of "geom_cladelab" to avoid this warning!'),
@@ -546,14 +600,20 @@ ggplot_add.cladelab <- function(object, plot, object_name, ...){
                 }
             }
             if (!is.null(object$mapping$subset)){
-                object$data <- subset(object$data, eval(parse(text=quo_name(object$mapping$subset))))
+                object$data <- .eval_subset_quosure(object$data, object$mapping$subset)
                 object$mapping <- object$mapping[names(object$mapping)!="subset"]
             }
         }
-        da_node_label <- data.frame(node=as.vector(object$data[[quo_name(object$mapping$node)]]),
-                                    label=as.vector(object$data[[quo_name(object$mapping$label)]]))
+        da_node_label <- data.frame(
+            node = as.vector(object$data[[as_name(object$mapping$node)]]),
+            label = as.vector(object$data[[as_name(object$mapping$label)]]),
+            stringsAsFactors = FALSE
+        )
+        for (gc in intersect(group_cols, colnames(object$data))) {
+            da_node_label[[gc]] <- object$data[[gc]]
+        }
     }else{
-        da_node_label <-data.frame(node=object$node, label=object$label)
+        da_node_label <- data.frame(node=object$node, label=object$label, stringsAsFactors = FALSE)
     }
     default_raw_aes <- list(offset=0, offset.text=0, align=FALSE, angle=0, extend=0, horizontal=TRUE)
     default_raw_aes <- reset_params(defaultp=default_raw_aes, inputp=object$params, type="other")
@@ -566,46 +626,80 @@ ggplot_add.cladelab <- function(object, plot, object_name, ...){
     da_node_label <- transform_df(data=da_node_label, object=object, default_aes=default_raw_aes)
     object$mapping <- object$mapping[!names(object$mapping)%in%names(default_raw_aes)]
     object$params <- object$params[!names(object$params) %in% c("angle", "size", "color", "colour", "hjust")]
-    flagnode <- match(da_node_label$node, plot$data$node)
-    if (anyNA(flagnode)){
-        flagnode <- da_node_label$node[is.na(flagnode)]
-        abort(paste0("ERROR: clade node id ", paste(flagnode, collapse='; ')," can not be found in tree data."))
+
+    if (nrow(da_node_label) == 0L) {
+        return(plot)
     }
+    da_node_label <- .prepare_multitree_clade_items(plot$data, da_node_label,
+                                                    group_cols = group_cols, plot = plot)
+
     if (layout %in% c("unrooted", "daylight", "ape", "equal_angle", "tree_and_leaf")){
-        textdata <- build_cladelabel_df2(trdf=plot$data,
-                                         nodeids=da_node_label$node,
-                                         label=da_node_label$label,
-                                         offset=da_node_label$offset.text,
-                                         align=da_node_label$align,
-                                         angle=da_node_label$angle,
-                                         horizontal=da_node_label$horizontal)
-        bardata <- build_cladebar_df2(trdf=plot$data,
-                                      nodeids=da_node_label$node,
-                                      offset=da_node_label$offset,
-                                      align=da_node_label$align)
+        textdata <- .partition_clade_build(plot$data, da_node_label, function(tr_sub, it_sub) {
+            build_cladelabel_df2(trdf=tr_sub,
+                                 nodeids=it_sub$node,
+                                 label=it_sub$label,
+                                 offset=it_sub$offset.text,
+                                 align=it_sub$align,
+                                 angle=it_sub$angle,
+                                 horizontal=it_sub$horizontal,
+                                 row_ids=it_sub$.__clade_row_id__)
+        }, group_cols = group_cols)
+        bardata <- .partition_clade_build(plot$data, da_node_label, function(tr_sub, it_sub) {
+            build_cladebar_df2(trdf=tr_sub,
+                               nodeids=it_sub$node,
+                               offset=it_sub$offset,
+                               align=it_sub$align,
+                               row_ids=it_sub$.__clade_row_id__)
+        }, group_cols = group_cols)
     }else{
-        textdata <- build_cladelabel_df(trdf=plot$data,
-                                        nodeids=da_node_label$node,
-                                        label=da_node_label$label,
-                                        offset=da_node_label$offset.text,
-                                        align=da_node_label$align, 
-                                        angle=da_node_label$angle, 
-                                        horizontal=da_node_label$horizontal)
-        bardata <- build_cladebar_df(trdf=plot$data,
-                                     nodeids=da_node_label$node,
-                                     offset=da_node_label$offset,
-                                     align=da_node_label$align, 
-                                     extend=da_node_label$extend)
+        ## Compute subtree bounds ONCE per tree and emit both textdata & bardata in a single pass
+        built_pair <- .partition_clade_build(plot$data, da_node_label, function(tr_sub, it_sub) {
+            b_sub <- .compute_clade_bounds_bulk(tr_sub, it_sub$node)
+            td <- build_cladelabel_df(trdf=tr_sub,
+                                      nodeids=it_sub$node,
+                                      label=it_sub$label,
+                                      offset=it_sub$offset.text,
+                                      align=it_sub$align,
+                                      angle=it_sub$angle,
+                                      horizontal=it_sub$horizontal,
+                                      row_ids=it_sub$.__clade_row_id__,
+                                      bounds=b_sub)
+            bd <- build_cladebar_df(trdf=tr_sub,
+                                    nodeids=it_sub$node,
+                                    offset=it_sub$offset,
+                                    align=it_sub$align,
+                                    extend=it_sub$extend,
+                                    row_ids=it_sub$.__clade_row_id__,
+                                    bounds=b_sub)
+            td$.__bar_x__ <- bd$x
+            td$.__bar_xend__ <- bd$xend
+            td$.__bar_y__ <- bd$y
+            td$.__bar_yend__ <- bd$yend
+            td
+        }, group_cols = group_cols)
+        keep_bar_cols <- unique(c(".__bar_x__", ".__bar_xend__", ".__bar_y__", ".__bar_yend__",
+                                  "angle", ".ggtree_auto_angle", "node", ".__clade_row_id__",
+                                  group_cols, ".id", ".panel"))
+        bardata <- built_pair[, intersect(keep_bar_cols, colnames(built_pair)), drop = FALSE]
+        names(bardata)[match(c(".__bar_x__", ".__bar_xend__", ".__bar_y__", ".__bar_yend__"),
+                             names(bardata))] <- c("x", "xend", "y", "yend")
+        textdata <- built_pair[, setdiff(colnames(built_pair),
+                                         c(".__bar_x__", ".__bar_xend__", ".__bar_y__", ".__bar_yend__")),
+                               drop = FALSE]
     }
-    if (any(da_node_label$angle == "auto", na.rm = TRUE)) {
-        ## marker for the draw-time angle computation
-        textdata$.ggtree_horizontal <- da_node_label$horizontal
+    if (!is.null(textdata) && any(da_node_label$angle == "auto", na.rm = TRUE)) {
+        ## marker for the draw-time angle computation, aligned by .__clade_row_id__
+        row_pos <- match(textdata$.__clade_row_id__, da_node_label$.__clade_row_id__)
+        textdata$.ggtree_horizontal <- da_node_label$horizontal[row_pos]
     }
     if (!is.null(object$data) && !is.null(object$mapping)){
-        object$data <- object$data[,!colnames(object$data) %in% c("x", "xend", "y", "yend", "label", "angle"),drop=FALSE]
-        textdata <- merge(textdata, object$data, by.x="node", by.y=as_name(object$mapping$node))
-        bardata <- merge(bardata, object$data, by.x="node", by.y=as_name(object$mapping$node))
+        drop_cols <- c("x", "xend", "y", "yend", "label", "angle")
+        textdata <- .bind_clade_item_attrs(textdata, object$data, drop_cols = drop_cols)
+        bardata <- .bind_clade_item_attrs(bardata, object$data, drop_cols = drop_cols)
         object$mapping <- object$mapping[!names(object$mapping) %in% c("node", "label")]
+    } else {
+        if (!is.null(textdata)) textdata$.__clade_row_id__ <- NULL
+        if (!is.null(bardata)) bardata$.__clade_row_id__ <- NULL
     }
     annot_obj <- switch(object$geom,
                         text=build_text_layer(data=textdata, object=object, params=text_params, layout=layout),
@@ -638,33 +732,10 @@ ggplot_add.cladelab <- function(object, plot, object_name, ...){
     ggplot_add(obj, plot, object_name, ...)
 }
 
-## ##' @method ggplot_add hilight
-## ##' @export
-## ggplot_add.hilight <- function(object, plot, object_name) {
-##     layout <- get("layout", envir = plot$plot_env)
-## 
-##     ## if the plot was not produce by ggtree, but ggplot
-##     ## instead of the tree layout, you may get graphics::layout
-##     if (!is.character(layout)) layout <- 'rectangular'
-## 
-##     if ("branch.length" %in% colnames(plot$data)) {
-##         object$mapping <- aes_(branch.length = ~branch.length)
-##     }
-## 
-##     if (layout == "unrooted" || layout == "daylight") {
-##         ly <- do.call(geom_hilight_encircle, object)
-##     } else {
-##         ly <- do.call(geom_hilight_rectangular, object)
-##     }
-##     ggplot_add(ly, plot, object_name)
-## }
-
-
 ##' @method ggplot_add hilight
 ##' @importFrom rlang quo_name
 ##' @export
 ggplot_add.hilight <- function(object, plot, object_name, ...){
-    #layout <- get("layout", envir = plot$plot_env)
     layout <- get_layout(plot)
     if (!is.character(layout)) layout <- "rectangular"
     if (is.null(object$mapping) && is.null(object$node)){
@@ -679,10 +750,11 @@ ggplot_add.hilight <- function(object, plot, object_name, ...){
     }else{
         framedat <- plot$data
     }
+    group_cols <- .detect_tree_group_cols(framedat, plot = plot)
     if (!is.null(object$mapping)){
         if (is.null(object$data)){
              if (!is.null(object$mapping$subset)){
-                 object$data <- subset(plot$data, eval(parse(text=quo_name(object$mapping$subset))))
+                 object$data <- .eval_subset_quosure(plot$data, object$mapping$subset)
                  object$mapping <- modifyList(object$mapping, aes(node=!!sym("node")))
                  object$mapping <- object$mapping[names(object$mapping)!="subset"]
                  clade_node <- as.vector(object$data[["node"]])
@@ -699,9 +771,15 @@ ggplot_add.hilight <- function(object, plot, object_name, ...){
                  }
              }else{            
                  if (!flag_tbl_tree){
-                     #trda <- plot$data[,!colnames(plot$data) %in% c("parent", "branch.length", "x", "y", "branch", "angle")]
-                     samevars <- Reduce(intersect,list(extract_all_aes_var(object$mapping), colnames(plot$data), colnames(object$data)))
-                     object$data <- merge(object$data, plot$data, by.x=quo_name(object$mapping$node), by.y="node", all.x=TRUE)
+                     node_col <- as_name(object$mapping$node)
+                     shared_gcols <- intersect(group_cols, colnames(object$data))
+                     join_x <- c(shared_gcols, node_col)
+                     samevars <- Reduce(intersect, list(extract_all_aes_var(object$mapping),
+                                                        setdiff(colnames(plot$data), unique(c(group_cols, "node"))),
+                                                        setdiff(colnames(object$data), join_x)))
+                     object$data <- .merge_clade_userdata(object$data, plot$data,
+                                                          node_col = node_col,
+                                                          group_cols = group_cols)
                      if (length(samevars) > 0){
                          cli_alert_warning(text=c('The "', paste(samevars, collapse=", ") ,'" has(have) been found in tree data. You might need to 
                                       rename the variable(s) in the data of "geom_hilight" to avoid this warning!'),
@@ -712,49 +790,52 @@ ggplot_add.hilight <- function(object, plot, object_name, ...){
                  }
              }
              if (!is.null(object$mapping$subset)){
-                 object$data <- subset(object$data, eval(parse(text=quo_name(object$mapping$subset))))
+                 object$data <- .eval_subset_quosure(object$data, object$mapping$subset)
                  object$mapping <- object$mapping[names(object$mapping)!="subset"]
-                 clade_node <- as.vector(object$data[[as_name(object$mapping$node)]])
-             }else{
-                 clade_node <- as.vector(object$data[[as_name(object$mapping$node)]])
              }
+             clade_node <- as.vector(object$data[[as_name(object$mapping$node)]])
         }
     }else{
         clade_node <- object$node
     }
-    flagnode <- match(clade_node, framedat$node)
-    if (anyNA(flagnode)){
-        flagnode <- clade_node[is.na(flagnode)]
-        abort(paste0("ERROR: clade node id ", paste(flagnode, collapse='; ')," can not be found in tree data."))
+
+    if (length(clade_node) == 0L) {
+        return(plot)
     }
-    if (layout %in% c("unrooted", "daylight", "equal_angle", "ape", "tree_and_leaf")){
-        data <- switch(object$type,
-                       auto = build_cladeids_df(trdf=framedat, nodeids=clade_node),
-                       rect = build_cladeids_df2(trdf=framedat, nodeids=clade_node),
-                       encircle = build_cladeids_df(trdf=framedat, nodeids=clade_node),
-                       gradient = build_cladeids_df2(trdf=framedat, nodeids=clade_node),
-                       roundrect = build_cladeids_df2(trdf=framedat, nodeids=clade_node)
-                    )
-    }else{
-        data <- switch(object$type,
-                       auto = build_cladeids_df2(trdf=framedat, nodeids=clade_node),
-                       rect = build_cladeids_df2(trdf=framedat, nodeids=clade_node),
-                       encircle = build_cladeids_df(trdf=framedat, nodeids=clade_node),
-                       gradient = build_cladeids_df2(trdf=framedat, nodeids=clade_node),
-                       roundrect = build_cladeids_df2(trdf=framedat, nodeids=clade_node)
-                    )
-    }
-    if (!is.null(object$data) && !is.null(object$mapping)){
-        if (flag_tbl_tree){
-            object$data <-  object$data[,!colnames(object$data) %in% setdiff(flag_names, as_name(object$mapping$node)),drop=FALSE]
+    hi_items <- data.frame(node = clade_node, stringsAsFactors = FALSE)
+    if (!is.null(object$data) && is.data.frame(object$data)) {
+        for (gc in intersect(group_cols, colnames(object$data))) {
+            hi_items[[gc]] <- object$data[[gc]]
         }
-        object$data <- object$data[, !colnames(object$data) %in% setdiff(intersect(colnames(object$data), 
-                                                                     colnames(data)), 
-                                                                     as_name(object$mapping$node)), drop=FALSE]
-        object$data <- merge(data, object$data, by.x="clade_root_node", by.y=as_name(object$mapping$node))
-        object$data[[as_name(object$mapping$node)]] <- as.vector(object$data$clade_root_node)
+    }
+    hi_items <- .prepare_multitree_clade_items(framedat, hi_items,
+                                               group_cols = group_cols, plot = plot)
+
+    use_encircle <- if (layout %in% c("unrooted", "daylight", "equal_angle", "ape", "tree_and_leaf")) {
+        object$type %in% c("auto", "encircle")
+    } else {
+        identical(object$type, "encircle")
+    }
+
+    data <- .partition_clade_build(framedat, hi_items, function(tr_sub, it_sub) {
+        if (use_encircle) {
+            build_cladeids_df(trdf = tr_sub, nodeids = it_sub$node, row_ids = it_sub$.__clade_row_id__)
+        } else {
+            build_cladeids_df2(trdf = tr_sub, nodeids = it_sub$node, row_ids = it_sub$.__clade_row_id__)
+        }
+    }, group_cols = group_cols)
+
+    if (!is.null(object$data) && !is.null(object$mapping)){
+        node_var <- as_name(object$mapping$node)
+        drop_cols <- if (flag_tbl_tree) setdiff(flag_names, node_var) else character()
+        data <- .bind_clade_item_attrs(data, object$data, drop_cols = drop_cols)
+        if (!is.null(data)) {
+            data[[node_var]] <- as.vector(data$clade_root_node)
+        }
+        object$data <- data
         object$mapping <- object$mapping[!names(object$mapping) %in% c("node")]
     }else{
+        if (!is.null(data)) data$.__clade_row_id__ <- NULL
         object$data <- data
     }
     if (layout %in% c("unrooted", "daylight", "equal_angle", "ape", "tree_and_leaf")){
@@ -787,24 +868,49 @@ ggplot_add.hilight <- function(object, plot, object_name, ...){
 ##' @export
 ggplot_add.striplabel <- function(object, plot, object_name, ...) {
     d <- plot$data
-    strip_df <- get_striplabel_position(d, object$taxa1, object$taxa2,
-                                        object$offset, object$align,
-                                        object$extend, adjustRatio=1.02)
+    group_cols <- .detect_tree_group_cols(d, plot = plot)
+    taxa_present_in <- function(tr_slice, tx) {
+        if (is.numeric(tx)) all(tx %in% tr_slice$node) else all(as.character(tx) %in% as.character(tr_slice$label))
+    }
+
+    build_strip_slices <- function(off_val) {
+        if (length(group_cols) == 0L) {
+            res <- get_striplabel_position(d, object$taxa1, object$taxa2,
+                                           off_val, object$align,
+                                           object$extend, adjustRatio = 1.02)
+            return(.attach_tree_panel_cols(res, d, group_cols))
+        }
+        gkey <- .tree_group_key(d, group_cols)
+        parts <- list()
+        for (gk in unique(gkey)) {
+            tr_sub <- d[gkey == gk, , drop = FALSE]
+            if (taxa_present_in(tr_sub, c(object$taxa1, object$taxa2))) {
+                res_k <- get_striplabel_position(tr_sub, object$taxa1, object$taxa2,
+                                                 off_val, object$align,
+                                                 object$extend, adjustRatio = 1.02)
+                res_k <- .attach_tree_panel_cols(res_k, tr_sub, group_cols)
+                parts[[length(parts) + 1L]] <- res_k
+            }
+        }
+        if (!length(parts)) {
+            abort("ERROR: Requested taxa pair does not co-occur within any single tree.")
+        }
+        do.call("rbind", parts)
+    }
+
+    strip_df <- build_strip_slices(object$offset)
     ly_bar <- geom_segment(aes(x = !!sym("x"), xend = !!sym("xend"),
                                 y = !!sym("y"), yend = !!sym("yend")),
                            data = strip_df, linewidth = object$barsize,
                            color = object$color, inherit.aes = FALSE)
 
-    strip_text_df <- get_striplabel_position(d, object$taxa1, object$taxa2,
-                                        offset = object$offset + object$offset.text,
-                                        align = object$align, 
-                                        object$extend, adjustRatio=1.02)
-    strip_text_df$y <- mean(c(strip_text_df$y, strip_text_df$yend))
-    strip_text_df$label <- object$label
-
     if (is.null(object$label) || is.na(object$label)) {
-        return(ggplot_add(ly_bar, plot, object_name))
+        return(ggplot_add(ly_bar, plot, object_name, ...))
     }
+
+    strip_text_df <- build_strip_slices(object$offset + object$offset.text)
+    strip_text_df$y <- 0.5 * (strip_text_df$y + strip_text_df$yend)
+    strip_text_df$label <- object$label
 
     ## `angle = "auto"` is resolved at draw time from the geometry (see
     ## cladelabel_set_angle()), like geom_cladelab(); the angle column is only
@@ -853,6 +959,7 @@ ggplot_add.striplab <- function(object, plot, object_name, ...){
     if (is.null(object$data) && is.null(object$taxa1) && is.null(object$taxa2) && is.null(object$label)){
         abort("data and taxa1, taxa2, label can't be NULL simultaneously!")
     }
+    group_cols <- .detect_tree_group_cols(plot$data, plot = plot)
     if (!is.null(object$data)){
         if (is.null(object$mapping) || 
             is.null(object$mapping$taxa1) || 
@@ -862,17 +969,22 @@ ggplot_add.striplab <- function(object, plot, object_name, ...){
                   and taxa1, taxa2, label are required aesthetics.")
         }else{
             if (!is.null(object$mapping$subset)){
-                object$data <- subset(object$data, eval(parse(text=quo_name(object$mapping$subset))))
+                object$data <- .eval_subset_quosure(object$data, object$mapping$subset)
                 object$mapping <- object$mapping[names(object$mapping)!="subset"]
             }
             da_taxa_label <- data.frame(
-                taxa1 = as.vector(object$data[[quo_name(object$mapping$taxa1)]]),
-                taxa2 = as.vector(object$data[[quo_name(object$mapping$taxa2)]]),
-                label = as.vector(object$data[[quo_name(object$mapping$label)]])
+                taxa1 = as.vector(object$data[[as_name(object$mapping$taxa1)]]),
+                taxa2 = as.vector(object$data[[as_name(object$mapping$taxa2)]]),
+                label = as.vector(object$data[[as_name(object$mapping$label)]]),
+                stringsAsFactors = FALSE
             )
+            for (gc in intersect(group_cols, colnames(object$data))) {
+                da_taxa_label[[gc]] <- object$data[[gc]]
+            }
         }
     }else{
-        da_taxa_label <- data.frame(taxa1 = object$taxa1, taxa2 = object$taxa2, label = object$label)
+        da_taxa_label <- data.frame(taxa1 = object$taxa1, taxa2 = object$taxa2, label = object$label,
+                                    stringsAsFactors = FALSE)
     }    
 
     default_raw_aes <- list(offset=0, offset.text=0, align=TRUE, angle=0, extend=0, horizontal=TRUE)
@@ -886,59 +998,72 @@ ggplot_add.striplab <- function(object, plot, object_name, ...){
     da_taxa_label <- transform_df(data = da_taxa_label, object = object, default_aes = default_raw_aes)
     object$mapping <- object$mapping[!names(object$mapping)%in%names(default_raw_aes)]
     object$params <- object$params[!names(object$params) %in% c("angle", "size", "color", "colour", "hjust")]
-    taxa <- unique(c(da_taxa_label$taxa1, da_taxa_label$taxa2))
-    flagnode <- match(taxa, plot$data$label)
-    if (anyNA(flagnode)){
-        flagnode <- taxa[is.na(flagnode)]
-        abort(paste0("ERROR: The taxa id: ", paste(flagnode, collapse='; ')," can not be found in tree data."))
+
+    if (nrow(da_taxa_label) == 0L) {
+        return(plot)
+    }
+    da_taxa_label$.__clade_row_id__ <- seq_len(nrow(da_taxa_label))
+
+    check_taxa_valid <- function(tx_vec, tr_df) {
+        if (is.numeric(tx_vec)) {
+            tx_vec %in% tr_df$node
+        } else {
+            as.character(tx_vec) %in% as.character(tr_df$label) |
+                suppressWarnings(!is.na(as.numeric(tx_vec)) & as.numeric(tx_vec) %in% tr_df$node)
+        }
+    }
+    ok1 <- check_taxa_valid(da_taxa_label$taxa1, plot$data)
+    ok2 <- check_taxa_valid(da_taxa_label$taxa2, plot$data)
+    if (any(!ok1) || any(!ok2)){
+        bad <- unique(c(as.character(da_taxa_label$taxa1[!ok1]),
+                        as.character(da_taxa_label$taxa2[!ok2])))
+        abort(paste0("ERROR: The taxa id: ", paste(bad, collapse='; ')," can not be found in tree data."))
     }
 
-    #if (layout %in% c("unrooted", "daylight", "equal_angle", "ape", "tree_and_leaf")){
-    #    textdata <- build_striplabel_df2(trdf = plot$data,
-    #                                     taxa1 = da_taxa_label$taxa1,
-    #                                     taxa2 = da_taxa_label$taxa2,
-    #                                     label = da_taxa_label$label,
-    #                                     offset = da_taxa_label$offset.text,
-    #                                     align = da_taxa_label$align,
-    #                                     angle = da_taxa_label$angle,
-    #                                     horizontal = da_taxa_label$horizontal)
-    #    bardata <- build_stripbar_df2(trdf = plot$data,
-    #                                  taxa1 = da_taxa_label$taxa1,
-    #                                  taxa2 = da_taxa_label$taxa2,
-    #                                  offset = da_taxa_label$offset,
-    #                                  align = da_taxa_label$align)
-    #}else{
-    textdata <- build_striplabel_df(trdf = plot$data,
-                                    taxa1 = da_taxa_label$taxa1,
-                                    taxa2 = da_taxa_label$taxa2,
-                                    label = da_taxa_label$label,
-                                    offset = da_taxa_label$offset.text,
-                                    align = da_taxa_label$align,
-                                    angle = da_taxa_label$angle,
-                                    horizontal = da_taxa_label$horizontal)
-    bardata <- build_stripbar_df(trdf = plot$data,
-                                 taxa1 = da_taxa_label$taxa1,
-                                 taxa2 = da_taxa_label$taxa2,
-                                 offset = da_taxa_label$offset,
-                                 align = da_taxa_label$align,
-                                 extend = da_taxa_label$extend)
-    #}
-    if (any(da_taxa_label$angle == "auto", na.rm = TRUE)) {
-        textdata$.ggtree_horizontal <- da_taxa_label$horizontal
+    if (length(group_cols) > 0L) {
+        da_taxa_label <- .expand_tree_items(
+            da_taxa_label, plot$data, group_cols,
+            pair_match = function(tree) {
+                check_taxa_valid(da_taxa_label$taxa1, tree) &
+                    check_taxa_valid(da_taxa_label$taxa2, tree)
+            }
+        )
+    }
+
+    textdata <- .partition_clade_build(plot$data, da_taxa_label, function(tr_sub, it_sub) {
+        build_striplabel_df(trdf = tr_sub,
+                            taxa1 = it_sub$taxa1,
+                            taxa2 = it_sub$taxa2,
+                            label = it_sub$label,
+                            offset = it_sub$offset.text,
+                            align = it_sub$align,
+                            angle = it_sub$angle,
+                            horizontal = it_sub$horizontal,
+                            row_ids = it_sub$.__clade_row_id__)
+    }, group_cols = group_cols)
+    bardata <- .partition_clade_build(plot$data, da_taxa_label, function(tr_sub, it_sub) {
+        build_stripbar_df(trdf = tr_sub,
+                          taxa1 = it_sub$taxa1,
+                          taxa2 = it_sub$taxa2,
+                          offset = it_sub$offset,
+                          align = it_sub$align,
+                          extend = it_sub$extend,
+                          row_ids = it_sub$.__clade_row_id__)
+    }, group_cols = group_cols)
+
+    if (!is.null(textdata) && any(da_taxa_label$angle == "auto", na.rm = TRUE)) {
+        row_pos <- match(textdata$.__clade_row_id__, da_taxa_label$.__clade_row_id__)
+        textdata$.ggtree_horizontal <- da_taxa_label$horizontal[row_pos]
     }
 
     if (!is.null(object$data) && !is.null(object$mapping)){
-        object$data <- object$data[,!colnames(object$data) %in% c("x", "xend", "y", "yend", "label", "angle"),drop=FALSE]
-        textdata <- dplyr::left_join(textdata, object$data, 
-                                     by=c("taxa1"=quo_name(object$mapping$taxa1), 
-                                          "taxa2"=quo_name(object$mapping$taxa2))
-                    )
-        bardata <- dplyr::left_join(bardata, 
-                                    object$data, 
-                                    by=c("taxa1"=quo_name(object$mapping$taxa1), 
-                                         "taxa2"=quo_name(object$mapping$taxa2))
-                    )
+        drop_cols <- c("x", "xend", "y", "yend", "label", "angle", "taxa1", "taxa2")
+        textdata <- .bind_clade_item_attrs(textdata, object$data, drop_cols = drop_cols)
+        bardata <- .bind_clade_item_attrs(bardata, object$data, drop_cols = drop_cols)
         object$mapping <- object$mapping[!names(object$mapping) %in% c("taxa1", "taxa2", "node", "label")]
+    } else {
+        if (!is.null(textdata)) textdata$.__clade_row_id__ <- NULL
+        if (!is.null(bardata)) bardata$.__clade_row_id__ <- NULL
     }
     annot_obj <- switch(object$geom,
                         text = build_text_layer(data=textdata, object=object, params=text_params, layout=layout),
@@ -960,11 +1085,7 @@ ggplot_add.striplab <- function(object, plot, object_name, ...){
                                        default_aes=bar_default_aes,
                                        params=object$params)
     bar_obj <- c(bar_obj, bar_dot_params)
-    #if (layout %in% c("unrooted", "daylight", "ape", "equal_angle", "tree_and_leaf")){
-    #    bar_obj <- do.call(ggplot2::geom_curve, bar_obj)
-    #}else{
     bar_obj <- do.call("geom_segment", bar_obj)
-    #}
     obj <- list(annot_obj, bar_obj)
     ggplot_add(obj, plot, object_name, ...)
 }

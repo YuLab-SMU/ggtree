@@ -261,7 +261,8 @@ StatCladeBar <- ggproto("StatCladBar", Stat,
 
 get_cladelabel_position <- function(data, node, offset, align,
                                     adjustRatio, angle="auto", extend=0, horizontal=TRUE) {
-    df <- get_cladelabel_position_(data=data, node=node, angle=angle, extend=extend, horizontal=horizontal)
+    df <- get_cladelabel_position_(data=data, node=node, angle=angle, extend=extend,
+                                   horizontal=horizontal)
     if (align) {
         # Find max x value for all tree nodes so all clade labels align to same position.
         mx <- max(data$x, na.rm=TRUE)
@@ -285,10 +286,6 @@ get_cladelabel_position_ <- function(data, node, angle = "auto", extend = 0, hor
     if (length(extend) == 1) {
         extend = rep(extend, 2)
     }
-
-    ## sp <- get.offspring.df(data, node)
-    ## sp2 <- c(sp, node)
-    ## sp.df <- data[match(sp2, data$node),]
 
     sp.df <- .offspring.tbl_tree(data, node, self_include = TRUE)
     y <- sp.df$y
