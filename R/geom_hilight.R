@@ -434,12 +434,13 @@ get_clade_position <- function(treeview, node) {
 get_clade_position_ <- function(data, node, reverse=FALSE) {
     sp <- tryCatch(.offspring.tbl_tree(data, node)$node, error=function(e) NULL)
     i <- match(node, data$node)
-    if (is.null(sp)) {
+    if (length(sp) == 0L) {
         ## tip
-        sp.df <- data[i,]
+        sp.df <- data[i, , drop = FALSE]
     } else {
-        sp <- c(sp, node)
-        sp.df <- data[match(sp, data$node),]
+        sp <- unique(c(sp, node))
+        idx <- match(sp, data$node)
+        sp.df <- data[idx[!is.na(idx)], , drop = FALSE]
     }
 
     x <- sp.df$x
