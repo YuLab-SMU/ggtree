@@ -873,7 +873,7 @@ ggplot_add.striplabel <- function(object, plot, object_name, ...) {
         if (is.numeric(tx)) all(tx %in% tr_slice$node) else all(as.character(tx) %in% as.character(tr_slice$label))
     }
 
-    build_strip_slices <- function(off_val, add_text = FALSE) {
+    build_strip_slices <- function(off_val) {
         if (length(group_cols) == 0L) {
             res <- get_striplabel_position(d, object$taxa1, object$taxa2,
                                            off_val, object$align,
@@ -891,6 +891,9 @@ ggplot_add.striplabel <- function(object, plot, object_name, ...) {
                 res_k <- .attach_tree_panel_cols(res_k, tr_sub, group_cols)
                 parts[[length(parts) + 1L]] <- res_k
             }
+        }
+        if (!length(parts)) {
+            abort("ERROR: Requested taxa pair does not co-occur within any single tree.")
         }
         do.call("rbind", parts)
     }
@@ -1018,45 +1021,13 @@ ggplot_add.striplab <- function(object, plot, object_name, ...){
     }
 
     if (length(group_cols) > 0L) {
-        shared_gcols <- intersect(group_cols, colnames(da_taxa_label))
-        missing_gcols <- setdiff(group_cols, shared_gcols)
-        if (length(missing_gcols) > 0L) {
-            t_gkey <- .tree_group_key(plot$data, group_cols)
-            parts <- list()
-            for (gk in unique(t_gkey)) {
-                tr_slice <- plot$data[t_gkey == gk, , drop = FALSE]
-                hit_m <- check_taxa_valid(da_taxa_label$taxa1, tr_slice) &
-                         check_taxa_valid(da_taxa_label$taxa2, tr_slice)
-                if (length(shared_gcols) > 0L) {
-                    hit_m <- hit_m & (.tree_group_key(da_taxa_label, shared_gcols) ==
-                                      .tree_group_key(tr_slice[1L, , drop = FALSE], shared_gcols))
-                }
-                if (any(hit_m)) {
-                    sub_s <- da_taxa_label[hit_m, , drop = FALSE]
-                    for (mc in missing_gcols) {
-                        sub_s[[mc]] <- rep(tr_slice[[mc]][1L], nrow(sub_s))
-                    }
-                    parts[[length(parts) + 1L]] <- sub_s
-                }
+        da_taxa_label <- .expand_tree_items(
+            da_taxa_label, plot$data, group_cols,
+            pair_match = function(tree) {
+                check_taxa_valid(da_taxa_label$taxa1, tree) &
+                    check_taxa_valid(da_taxa_label$taxa2, tree)
             }
-            if (length(parts) == 0L) {
-                abort("ERROR: Requested taxa pair does not co-occur within any single tree.")
-            }
-            da_taxa_label <- do.call("rbind", parts)
-            rownames(da_taxa_label) <- NULL
-        } else {
-            t_gkey <- .tree_group_key(plot$data, group_cols)
-            s_gkey <- .tree_group_key(da_taxa_label, group_cols)
-            for (r_i in seq_len(nrow(da_taxa_label))) {
-                tr_slice <- plot$data[t_gkey == s_gkey[r_i], , drop = FALSE]
-                if (!check_taxa_valid(da_taxa_label$taxa1[r_i], tr_slice) ||
-                    !check_taxa_valid(da_taxa_label$taxa2[r_i], tr_slice)) {
-                    abort(paste0("ERROR: The taxa id: ",
-                                 da_taxa_label$taxa1[r_i], "; ", da_taxa_label$taxa2[r_i],
-                                 " can not be found in tree data."))
-                }
-            }
-        }
+        )
     }
 
     textdata <- .partition_clade_build(plot$data, da_taxa_label, function(tr_sub, it_sub) {

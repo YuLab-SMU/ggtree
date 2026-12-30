@@ -122,3 +122,70 @@ test_that("multi-tree clade/hilight/striplab work with custom non-.id columns, c
     expect_equal(nrow(strip_df), 2L)
     expect_setequal(as.character(strip_df$PANEL), c("1", "2"))
 })
+
+test_that("late 2-D facets preserve whole trees with sparse annotations", {
+    trees <- lapply(1:4, function(i) {
+        set.seed(i)
+        d <- fortify(ape::rtree(4))
+        d$clade <- ifelse(d$node == 6L, paste0("Clade_", i), NA_character_)
+        d$cohort <- if (i <= 2) "A" else "B"
+        d$treat <- if (i %% 2) "T1" else "T2"
+        d
+    })
+    stacked <- do.call(rbind, trees)
+    expect_equal(ggtree:::.detect_tree_group_cols(stacked), c("cohort", "treat"))
+    layer <- geom_cladelab(node = 6L, label = "X")
+    built <- ggplot_build(ggtree(stacked) + layer + facet_grid(cohort ~ treat, scales = "free"))
+    for (i in seq_along(trees)) {
+        single <- ggplot_build(ggtree(trees[[i]]) + layer)
+        for (j in 3:4) {
+            panel <- built$data[[j]]
+            panel <- panel[as.integer(panel$PANEL) == i, ]
+            for (col in intersect(c("x", "y", "xend", "yend"), names(panel))) {
+                expect_equal(panel[[col]], single$data[[j]][[col]])
+            }
+        }
+    }
+
+    # A partial key should expand to both treatments of B, and only those.
+    ann <- data.frame(cohort = "B", node = 6L, lab = "B only")
+    p <- ggtree(stacked) + facet_grid(cohort ~ treat, scales = "free") +
+        geom_cladelab(data = ann, mapping = aes(node = node, label = lab),
+                      extend = c(0.25, 0.5))
+    partial <- ggplot_build(p)
+    expect_equal(as.integer(partial$data[[3]]$PANEL), 3:4)
+    expect_equal(partial$data[[3]]$label, rep("B only", 2))
+    expect_equal(partial$data[[4]]$y, built$data[[4]]$y[3:4] - 0.5)
+    expect_equal(partial$data[[4]]$yend, built$data[[4]]$yend[3:4] + 0.25)
+})
+
+test_that("partial keys validate each row even when another tree matches the same node", {
+    set.seed(42)
+    big <- fortify(ape::rtree(5))
+    small <- fortify(ape::rtree(3))
+    big$cohort <- "C1"
+    small$cohort <- "C2"
+    big$treat <- small$treat <- "T1"
+    p <- ggtree(rbind(big, small)) + facet_grid(cohort ~ treat, scales = "free")
+    ann <- data.frame(cohort = c("C1", "C2"), node = c(6L, 8L), lab = c("ok", "bad"))
+    mapping <- aes(node = node, label = lab)
+    expect_error(p + geom_cladelab(data = function(d) ann, mapping = mapping), "clade node id 8")
+    ann$node <- 8L
+    expect_error(p + geom_cladelab(data = ann, mapping = mapping), "clade node id 8")
+    expect_error(p + geom_hilight(data = ann, mapping = aes(node = node)), "clade node id 8")
+    ann$other <- 1L
+    expect_error(p + geom_striplab(data = ann, mapping = aes(taxa1 = node, taxa2 = other,
+                                                             label = lab)), "does not co-occur")
+    ann$node <- c(8L, 4L)
+    b <- ggplot_build(p + geom_cladelab(data = function(d) ann, mapping = mapping))
+    expect_equal(b$data[[3]]$label, c("ok", "bad"))
+    expect_equal(as.integer(b$data[[3]]$PANEL), 1:2)
+})
+
+test_that("geom_strip reports taxa split across trees", {
+    a <- ape::read.tree(text = "((a1:1,a2:1):1,a3:1);")
+    b <- ape::read.tree(text = "((b1:1,b2:1):1,b3:1);")
+    trees <- structure(list(A = a, B = b), class = "treedataList")
+    expect_error(ggtree(trees) + geom_strip("a1", "b1", label = "x") + facet_wrap(~.id),
+                 "Requested taxa pair does not co-occur within any single tree")
+})

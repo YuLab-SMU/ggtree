@@ -431,12 +431,8 @@ get_clade_position <- function(treeview, node) {
   get_clade_position_(treeview$data, node)
 }
 
-get_clade_position_ <- function(data, node, reverse=FALSE, sp_nodes=NULL) {
-    if (!is.null(sp_nodes)) {
-        sp <- sp_nodes
-    } else {
-        sp <- tryCatch(.offspring.tbl_tree(data, node)$node, error=function(e) NULL)
-    }
+get_clade_position_ <- function(data, node, reverse=FALSE) {
+    sp <- tryCatch(.offspring.tbl_tree(data, node)$node, error=function(e) NULL)
     i <- match(node, data$node)
     if (length(sp) == 0L) {
         ## tip

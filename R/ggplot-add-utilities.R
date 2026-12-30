@@ -77,14 +77,28 @@ subset_quosure <- function(mapping, expr_txt) {
         cand <- setdiff(colnames(sub_df), tree_core)
         cand <- cand[vapply(cand, function(cn) {
             v <- sub_df[[cn]]
-            (is.character(v) || is.factor(v) || is.integer(v) || is.logical(v)) &&
+            (is.character(v) || is.factor(v) || is.numeric(v) || is.logical(v)) &&
                 length(unique(v)) > 1L && length(unique(v)) < nrow(sub_df)
         }, logical(1))]
+
+        ## A partial key can still contain several trees. Each slice must
+        ## retain the parents and enough roots for every repeated node.
+        preserves_trees <- function(key) {
+            if (!"parent" %in% names(sub_df)) return(FALSE)
+            groups <- .tree_group_key(sub_df, key)
+            all(vapply(split(seq_along(groups), match(groups, unique(groups))), function(i) {
+                nodes <- sub_df$node[i]
+                parents <- sub_df$parent[i]
+                roots <- sum(nodes == parents, na.rm = TRUE)
+                all(parents %in% nodes) &&
+                    roots == max(tabulate(match(nodes, unique(nodes))))
+            }, logical(1)))
+        }
 
         ## Prefer a single column that completely disambiguates node IDs
         solved <- FALSE
         for (cn in cand) {
-            if (dup_count(c(cols, cn)) == 0L) {
+            if (dup_count(c(cols, cn)) == 0L && preserves_trees(c(cols, cn))) {
                 cols <- c(cols, cn)
                 rem_dups <- 0L
                 solved <- TRUE
@@ -94,7 +108,7 @@ subset_quosure <- function(mapping, expr_txt) {
         if (!solved && length(cand) > 1L) {
             for (cn in cand) {
                 d_new <- dup_count(c(cols, cn))
-                if (d_new < rem_dups) {
+                if (d_new < rem_dups && preserves_trees(c(cols, cn))) {
                     cols <- c(cols, cn)
                     rem_dups <- d_new
                     if (rem_dups == 0L) break
@@ -119,52 +133,55 @@ subset_quosure <- function(mapping, expr_txt) {
     df[mask, , drop = FALSE]
 }
 
-.merge_clade_userdata <- function(user_df, tree_df, node_col, group_cols = character()) {
-    u_df <- as.data.frame(user_df, stringsAsFactors = FALSE)
-    t_df <- as.data.frame(tree_df, stringsAsFactors = FALSE)
-    shared_gcols <- intersect(group_cols, colnames(u_df))
-    join_x <- c(shared_gcols, node_col)
-    join_y <- c(shared_gcols, "node")
+.expand_tree_items <- function(items, trees, group_cols, node_col = "node", pair_match = NULL) {
+    shared <- intersect(group_cols, names(items))
+    missing_cols <- setdiff(group_cols, shared)
+    if (!length(missing_cols) && is.null(pair_match)) return(items)
 
-    ## Expand across distinct tree groups if tree_df is multi-tree and user_df
-    ## did not supply all tree grouping columns:
-    missing_gcols <- setdiff(group_cols, shared_gcols)
-    if (length(missing_gcols) > 0L) {
-        t_gkey <- .tree_group_key(t_df, group_cols)
-        u_gkeys <- unique(t_gkey)
-        parts <- list()
-        for (gk in u_gkeys) {
-            t_slice <- t_df[t_gkey == gk, , drop = FALSE]
-            if (length(shared_gcols) > 0L) {
-                s_key_u <- .tree_group_key(u_df, shared_gcols)
-                s_key_t <- .tree_group_key(t_slice[1L, , drop = FALSE], shared_gcols)
-                hit <- which(s_key_u == s_key_t & (u_df[[node_col]] %in% t_slice$node))
-            } else {
-                hit <- which(u_df[[node_col]] %in% t_slice$node)
-            }
-            if (length(hit) > 0L) {
-                sub_u <- u_df[hit, , drop = FALSE]
-                for (mc in missing_gcols) {
-                    sub_u[[mc]] <- rep(t_slice[[mc]][1L], nrow(sub_u))
-                }
-                parts[[length(parts) + 1L]] <- sub_u
-            }
+    tree_key <- .tree_group_key(trees, group_cols)
+    item_key <- .tree_group_key(items, shared)
+    shared_key <- .tree_group_key(trees, shared)
+    matched <- logical(nrow(items))
+    parts <- list()
+    for (key in unique(tree_key)) {
+        rows <- which(tree_key %in% key)
+        eligible <- item_key %in% shared_key[rows[1L]]
+        valid <- if (is.null(pair_match)) {
+            items[[node_col]] %in% trees$node[rows]
+        } else {
+            pair_match(trees[rows, , drop = FALSE])
         }
-        ## Keep any unmatched rows so downstream node validation raises the standard error
-        matched_nodes <- if (length(parts) > 0L) unique(unlist(lapply(parts, `[[`, node_col))) else c()
-        unmatched <- which(!u_df[[node_col]] %in% matched_nodes)
-        if (length(unmatched) > 0L) {
-            sub_bad <- u_df[unmatched, , drop = FALSE]
-            for (mc in missing_gcols) {
-                sub_bad[[mc]] <- rep(t_df[[mc]][1L], nrow(sub_bad))
-            }
-            parts[[length(parts) + 1L]] <- sub_bad
+        hit <- which(eligible & valid)
+        if (!length(hit)) next
+        matched[hit] <- TRUE
+        part <- items[hit, , drop = FALSE]
+        for (col in missing_cols) {
+            part[[col]] <- rep(trees[[col]][rows[1L]], length(hit))
         }
-        u_df <- do.call("rbind", parts)
-        rownames(u_df) <- NULL
-        join_x <- c(group_cols, node_col)
-        join_y <- c(group_cols, "node")
+        parts[[length(parts) + 1L]] <- part
     }
+    if (!all(matched)) {
+        if (!is.null(pair_match)) {
+            abort("ERROR: Requested taxa pair does not co-occur within any single tree.")
+        }
+        bad <- unique(items[[node_col]][!matched])
+        abort(paste0("ERROR: clade node id ", paste(bad, collapse = "; "),
+                     " can not be found in tree data."))
+    }
+    if (!length(parts)) {
+        for (col in missing_cols) items[[col]] <- trees[[col]][0L]
+        return(items)
+    }
+    out <- do.call(rbind, parts)
+    rownames(out) <- NULL
+    out
+}
+
+.merge_clade_userdata <- function(user_df, tree_df, node_col, group_cols = character()) {
+    t_df <- as.data.frame(tree_df, stringsAsFactors = FALSE)
+    u_df <- .expand_tree_items(as.data.frame(user_df), t_df, group_cols, node_col)
+    join_x <- c(group_cols, node_col)
+    join_y <- c(group_cols, "node")
 
     u_key <- if (length(join_x) == 1L) {
         as.character(u_df[[node_col]])
@@ -241,41 +258,7 @@ subset_quosure <- function(mapping, expr_txt) {
         return(item_df)
     }
 
-    ## Scalar/vector or partially-grouped node specification across multi-tree data:
-    flagnode <- match(item_df$node, trdf$node)
-    if (anyNA(flagnode)) {
-        bad <- unique(item_df$node[is.na(flagnode)])
-        abort(paste0("ERROR: clade node id ", paste(bad, collapse = "; "),
-                     " can not be found in tree data."))
-    }
-    tr_gkey <- .tree_group_key(trdf, group_cols)
-    u_gkeys <- unique(tr_gkey)
-    missing_gcols <- setdiff(group_cols, shared_gcols)
-    parts <- list()
-    for (gk in u_gkeys) {
-        tr_slice <- trdf[tr_gkey == gk, , drop = FALSE]
-        if (length(shared_gcols) > 0L) {
-            s_u <- .tree_group_key(item_df, shared_gcols)
-            s_t <- .tree_group_key(tr_slice[1L, , drop = FALSE], shared_gcols)
-            hit <- which(s_u == s_t & (item_df$node %in% tr_slice$node))
-        } else {
-            hit <- which(item_df$node %in% tr_slice$node)
-        }
-        if (length(hit) > 0L) {
-            sub_it <- item_df[hit, , drop = FALSE]
-            for (mc in missing_gcols) {
-                sub_it[[mc]] <- rep(tr_slice[[mc]][1L], nrow(sub_it))
-            }
-            parts[[length(parts) + 1L]] <- sub_it
-        }
-    }
-    if (length(parts) == 0L) {
-        bad <- unique(item_df$node)
-        abort(paste0("ERROR: clade node id ", paste(bad, collapse = "; "),
-                     " can not be found in tree data."))
-    }
-    out <- do.call("rbind", parts)
-    rownames(out) <- NULL
+    out <- .expand_tree_items(item_df, trdf, group_cols)
     attr(out, "tree_group_cols") <- group_cols
     out
 }
@@ -416,9 +399,6 @@ subset_quosure <- function(mapping, expr_txt) {
                 ext2[i] <- ei
             }
         }
-    } else if (length(extend) == 2L && k != 2L) {
-        ext1[] <- extend[1L]
-        ext2[] <- extend[2L]
     } else {
         ext_v <- rep_len(as.numeric(extend), k)
         ext1 <- ext_v
