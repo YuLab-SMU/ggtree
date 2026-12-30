@@ -63,22 +63,23 @@ gheatmap <- function(p, data, offset=0, width=1, low="green", high="red", color=
     ## (the latter is extracted only when the input data has data on collapsed
     ## internal nodes)
     df <- p$data
-    na_x <- is.na(df$x)
-    if (any(na_x)) {
-        nodeCo <- intersect(c(df$parent[na_x], df$node[na_x]),
-                            c(df$parent[!na_x], df$node[!na_x]))
-        labCo <- df$label[df$node %in% nodeCo]
-        selCo <- intersect(labCo, rownames(data))
-        isSel <- df$label %in% selCo
-        df <- df[df$isTip | isSel, , drop = FALSE]
-    } else {
-        df <- df[df$isTip, , drop = FALSE]
-    }
-    start <- max(df$x, na.rm = TRUE) + offset
+    nodeCo <- intersect(df %>% dplyr::filter(is.na(x)) %>% 
+                         select(.data$parent, .data$node) %>% unlist(), 
+                     df %>% dplyr::filter(!is.na(x)) %>% 
+                         select(.data$parent, .data$node) %>% unlist())
+    labCo <- df %>% dplyr::filter(.data$node %in% nodeCo) %>% 
+        select(.data$label) %>% unlist()
+    selCo <- intersect(labCo, rownames(data))
+    isSel <- df$label %in% selCo
+    
+    df <- df[df$isTip | isSel, ]
+    start <- max(df$x, na.rm=TRUE) + offset
 
-    if (is.null(rownames(data))) {
+    dd <- as.data.frame(data)
+    if (is.null(rownames(dd))) {
         stop("`data` must have row names that match tree tip labels.", call. = FALSE)
     }
+    ## dd$lab <- rownames(dd)
     warn_unaligned_tip_y(p, "gheatmap")
     i <- order(df$y)
 
@@ -87,9 +88,9 @@ gheatmap <- function(p, data, offset=0, width=1, low="green", high="red", color=
     i <- i[!is.na(df$y[i])]
 
     lab <- df$label[i]
-    y_sorted <- df$y[i]
+    ## dd <- dd[lab, , drop=FALSE]
     ## https://github.com/GuangchuangYu/ggtree/issues/182
-    matched_rows <- match(lab, rownames(data))
+    matched_rows <- match(lab, rownames(dd))
     if (anyNA(matched_rows)) {
         missing_labels <- unique(lab[is.na(matched_rows)])
         warning(
@@ -99,74 +100,39 @@ gheatmap <- function(p, data, offset=0, width=1, low="green", high="red", color=
             ),
             call. = FALSE
         )
+        filler <- as.data.frame(
+            matrix(NA, nrow = length(missing_labels), ncol = ncol(dd)),
+            stringsAsFactors = FALSE
+        )
+        colnames(filler) <- colnames(dd)
+        rownames(filler) <- missing_labels
+        dd <- rbind(dd, filler)
+        matched_rows <- match(lab, rownames(dd))
     }
+    dd <- dd[matched_rows, , drop = FALSE]
 
-    n_tips_hm <- length(lab)
-    m_cols_hm <- ncol(data)
-    col_nms <- colnames(data)
-    if (is.null(col_nms)) {
-        col_nms <- paste0("V", seq_len(m_cols_hm))
+
+    dd$y <- sort(df$y)
+    dd$lab <- lab
+    ## dd <- melt(dd, id=c("lab", "y"))
+    dd <- gather(dd, variable, value, -c(lab, y))
+
+    i <- which(dd$value == "")
+    if (length(i) > 0) {
+        dd$value[i] <- NA
     }
-
-    ## Vectorized column-major expansion (avoids rbind filler, `[.data.frame`, tidyr::gather,
-    ## and O(N*M) unique(data_axis) deduplication). Note R indexing with NA in `matched_rows`
-    ## natively yields NA values while preserving exact column types.
-    if (is.matrix(data)) {
-        sub_mat <- data[matched_rows, , drop = FALSE]
-        vals <- as.vector(sub_mat)
+    if (is.null(colnames_level)) {
+        dd$variable <- factor(dd$variable, levels=colnames(data))
     } else {
-        all_num <- all(vapply(seq_len(m_cols_hm), function(k) is.numeric(data[[k]]), logical(1)))
-        if (all_num) {
-            dd_cols <- lapply(seq_len(m_cols_hm), function(k) as.numeric(data[[k]][matched_rows]))
-        } else {
-            dd_cols <- lapply(seq_len(m_cols_hm), function(k) as.character(data[[k]][matched_rows]))
-        }
-        vals <- unlist(dd_cols, use.names = FALSE)
+        dd$variable <- factor(dd$variable, levels=colnames_level)
     }
-    if (is.character(vals)) {
-        empty_idx <- which(vals == "")
-        if (length(empty_idx) > 0L) {
-            vals[empty_idx] <- NA_character_
-        }
-    }
+    V2 <- start + as.numeric(dd$variable) * width
+    data_axis <- data.frame(from=dd$variable, to=V2)
+    data_axis <- unique(data_axis)
 
-    var_levels <- if (is.null(colnames_level)) col_nms else colnames_level
-    col_var_fac <- factor(col_nms, levels = var_levels)
-    col_to <- start + as.numeric(col_var_fac) * width
-
-    ## Order `data_axis` by visual left-to-right column position (`col_var_fac`)
-    ## so both unnamed and named `custom_column_labels` map onto the exact columns
-    ## even when `colnames_level` reorders or subsets columns.
-    valid_axis <- which(!is.na(col_var_fac))
-    ord_axis <- valid_axis[order(as.integer(col_var_fac[valid_axis]))]
-    data_axis <- data.frame(
-        from = col_var_fac[ord_axis],
-        to = col_to[ord_axis]
-    )
-
-    tree_panel_lv <- if (".panel" %in% names(p$data) && !is.null(levels(p$data$.panel))) {
-        levels(p$data$.panel)
-    } else {
-        "Tree"
-    }
-    panel_tree <- factor("Tree", levels = tree_panel_lv)
-
-    n_total <- n_tips_hm * m_cols_hm
-    V2 <- rep(col_to, each = n_tips_hm)
-
-    dd <- structure(
-        list(
-            y = rep.int(y_sorted, m_cols_hm),
-            lab = rep.int(lab, m_cols_hm),
-            variable = factor(rep(col_nms, each = n_tips_hm), levels = var_levels),
-            value = vals,
-            x = V2,
-            width = rep.int(width, n_total),
-            .panel = rep(panel_tree, n_total)
-        ),
-        class = "data.frame",
-        row.names = .set_row_names(n_total)
-    )
+    dd$x <- V2
+    dd$width <- width
+    dd[[".panel"]] <- factor("Tree")
     if (is.null(color)) {
         p2 <- p + geom_tile(data=dd, aes(x, y, fill=value), width=width, inherit.aes=FALSE)
     } else {
@@ -185,7 +151,7 @@ gheatmap <- function(p, data, offset=0, width=1, low="green", high="red", color=
             y <- max(p$data$y) + 1
         }
         data_axis$y <- y
-        data_axis[[".panel"]] <- panel_tree
+        data_axis[[".panel"]] <- factor("Tree")
         # if custom column annotations are provided
         if (!is.null(custom_column_labels)) {
             # assess the type of input for the custom column annotation
@@ -205,7 +171,11 @@ gheatmap <- function(p, data, offset=0, width=1, low="green", high="red", color=
                      data_axis[["custom_labels"]] <- custom_column_labels
                     }
             } else {
-                vector_order <- as.character(data_axis$from)
+                if (!is.null(colnames_level)) {
+                    vector_order <- as.character(colnames_level)
+                } else {
+                    vector_order <- as.character(data_axis$from)
+                }
                 label_map <- stats::setNames(names(custom_column_labels), as.character(custom_column_labels))
                 matched_labels <- label_map[vector_order]
                 replacement <- !is.na(matched_labels)
