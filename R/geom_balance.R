@@ -113,7 +113,7 @@ get_balance_position_ <- function(data, node, direction) {
         data <- structure(data, class = c("tbl_tree", class(data)))
     }
     ## ch <- tryCatch(getChild.df(data, node), error=function(e) NULL)
-    ch <- tryCatch(.child.tbl_tree(data, node)$node, error=function(e) NULL)
+    ch <- tryCatch(child(data, node)$node, error=function(e) NULL)
 
     if (length(ch) < 2 || is.null(ch)){
         stop('balance cannot be a tip')
@@ -124,13 +124,13 @@ get_balance_position_ <- function(data, node, direction) {
     i <- match(node, data$node)
     #sp <- tryCatch(tidytree:::offspring.tbl_tree(data, ch[direction])$node,
     #               error=function(e) ch[direction])
-    sp <- tryCatch(.offspring.tbl_tree(data, ch[direction])$node,error=function(e) ch[direction])
+    sp <- tryCatch(offspring(data, ch[direction])$node,error=function(e) ch[direction])
     if (length(sp) == 0) {
         ## sp is a tip, use itself
         sp <- ch[direction]
     }
     #sp.all <- tidytree:::offspring.tbl_tree(data, i)$node
-    sp.all <- .offspring.tbl_tree(data, i)$node
+    sp.all <- offspring(data, i)$node
     sp.df <- data[match(sp, data$node),]
     sp.all.df <- data[match(sp.all, data$node),]
     n.df <- data[i,]

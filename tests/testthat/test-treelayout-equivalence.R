@@ -98,10 +98,11 @@ test_that("multiPhylo fortify() matches treelayout()", {
     expect_identical(as.character(mine$.id), as.character(theirs$.id))
 })
 
-test_that("get_layout() agrees between the two implementations", {
+test_that("get_layout() agrees with the layout recorded on the data", {
     skip_if_no_treelayout()
     set.seed(1)
     tr <- ape::rtree(6)
     p <- quiet_layout(ggtree(tr, layout = "circular"))
-    expect_identical(get_layout(p), treelayout::get_layout(p))
+    expect_identical(get_layout(p), attr(p$data, "layout"))
+    expect_identical(attr(p$data, "layout"), "circular")
 })

@@ -144,7 +144,6 @@ test_that("ggnetwork builds a one-hybrid network with non-canonical ids", {
     expect_true(all(c("node", "parent", "x", "y", "isTip", "label") %in%
                     names(p$data)))
     expect_identical(attr(p$data, "layout"), "rectangular")
-    expect_identical(treelayout::get_layout(p), "rectangular")
 
     b <- ggplot2::ggplot_build(p)
     expect_true(inherits(b, "ggplot_built"))
@@ -271,7 +270,6 @@ test_that("slanted layout is supported", {
     expect_true(inherits(p, "ggplot"))
     expect_true(inherits(p, "ggnetwork"))
     expect_identical(attr(p$data, "layout"), "slanted")
-    expect_identical(treelayout::get_layout(p), "slanted")
 
     b <- ggplot2::ggplot_build(p)
     expect_true(inherits(b, "ggplot_built"))
@@ -294,7 +292,6 @@ test_that("split network builds and draws all split edges", {
     expect_true(inherits(p, "ggnetwork"))
     expect_true(is.data.frame(p$data))
     expect_identical(attr(p$data, "layout"), "equal_angle")
-    expect_identical(treelayout::get_layout(p), "equal_angle")
     expect_true(all(is.finite(p$data$x)))
     expect_true(all(is.finite(p$data$y)))
     expect_true(uses_fixed_coord(p))

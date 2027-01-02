@@ -20,10 +20,14 @@ get_layout <- function(tree_view = NULL) {
     ## coordinates were actually computed. plot_env is only updated when a
     ## layout_* layer is added, so it lags behind: after an external layout
     ## function it still says "rectangular".
-    ## A layout_* layer rewrites the coordinates in place and records the new
-    ## name in plot_env; the data attribute still holds the name fortify()
-    ## computed with. So plot_env wins when it was set by a layer, which is
-    ## what `assign("layout", ..., envir = plot_env)` in layout.R does.
+    ## A layout_* layer does NOT rewrite the coordinates: it only swaps the
+    ## coord system / scales and records the render-mode name in plot_env
+    ## (`assign("layout", ..., envir = plot_env)` in layout.R). The x/y in
+    ## plot$data therefore stay the fortify()/tree_layout() product, and the
+    ## data attribute keeps the name of the algorithm that produced them.
+    ## plot_env wins when a layer set it, because internal consumers (clade
+    ## functions, label directions, transitions) need the render mode, not
+    ## the coordinate provenance.
     layout <- get("layout", envir = plot$plot_env)
     if (!is(layout, "character")) {
         layout <- attr(plot$data, "layout")

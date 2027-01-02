@@ -19,6 +19,9 @@
 
 # ggtree 4.5.3.001
 
++ `select.ggtree()`/`filter.ggtree()` are now defined here (moved from tidytree, which should not register methods for a class it does not own) (2027-01-02, Sat)
++ geom code calls the tidytree generics `child()`/`offspring()`/`nodeid()` instead of `getFromNamespace()` method bindings, and `is.tree()`/`set_branch_length()` come from treeio's new exports; `zoomClade()`'s ggforce dependency is declared in Suggests (2027-01-02, Sat)
++ require tidytree >= 0.5.0.001, treelayout >= 0.1.2.004 and treeio >= 1.39.1.010 for the APIs now used (2027-01-02, Sat)
 + keep Cartesian rotate/flip transforms consistent for tip labels, clade labels, highlights and layers added after `layout_rotate()`/`layout_flip()`, and handle multi-tree node IDs in `ggtree()` angles and transition summaries (2027-01-02, Sat)
 + invalidate cached builds when transformed layer positions fall outside the trained scale limits, avoiding clipped annotations from stale caches (2027-01-02, Sat)
 + fix clade labels, highlights, root edges, tree scales, insets, facet panels and tanglegrams under `branch.length = "none"`, reversed axes, custom parameters, missing taxa and preserved layers (2027-01-02, Sat)

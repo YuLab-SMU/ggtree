@@ -287,7 +287,7 @@ get_cladelabel_position_ <- function(data, node, angle = "auto", extend = 0, hor
         extend = rep(extend, 2)
     }
 
-    sp.df <- .offspring.tbl_tree(data, node, self_include = TRUE)
+    sp.df <- offspring(data, node, self_include = TRUE)
     y <- sp.df$y
     y <- y[!is.na(y)]
     mx <- max(sp.df$x, na.rm=TRUE)
@@ -324,5 +324,4 @@ adjust_cladelabel_angle <- function(angle, horizontal) {
 
     return(angle)
 }
-
 
