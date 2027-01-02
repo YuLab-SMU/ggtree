@@ -79,9 +79,24 @@ facet_data <- function(tree_view, panel) {
 
         lb <- which(names(d2) == 'label')
         v <- which(!names(d2) %in% names(d))
-
-        d2 <- d2[,c(lb, v)]
-        d2[order(rownames(d2)),]
+        ## Keep the panel data as-is when the only columns are shared with the
+        ## tree data (e.g. `x` supplied by the user): those values are what the
+        ## panel draws.
+        sel <- c(lb, v)
+        if (length(sel) <= 1L) {
+            sel <- seq_along(d2)
+        }
+        out <- d2[, sel, drop = FALSE]
+        ## `order(rownames(.))` sorts row names as strings; restore the panel
+        ## row order (by numeric row name, then by y when available).
+        rn <- suppressWarnings(as.numeric(rownames(out)))
+        if ("y" %in% names(out)) {
+            out[order(out$y), , drop = FALSE]
+        } else if (!anyNA(rn)) {
+            out[order(rn), , drop = FALSE]
+        } else {
+            out
+        }
     })
     if (length(j) == 1)
         return(res[[1]])

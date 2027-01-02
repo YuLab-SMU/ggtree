@@ -93,6 +93,9 @@ geom_cladelabel2 <- function(node, label, offset=0, offset.text=0, offset.bar=0,
     args_stat_cladeText2$na.rm       <- na.rm
     args_stat_cladeText2$parse       <- parse
     args_stat_cladeText2$horizontal  <- horizontal
+    if (!"angle" %in% names(args_stat_cladeText2)) {
+        args_stat_cladeText2$angle <- "auto"
+    }
 
     # create arg list of stat_cladeBar2.
     args_stat_cladeBar2 <- ellipsis[names(ellipsis) %in% arg_list_geom_curve]
@@ -141,12 +144,13 @@ geom_cladelabel2 <- function(node, label, offset=0, offset.text=0, offset.bar=0,
 # Display label at middle angle of clade subtree arc.
 stat_cladeText2 <- function(mapping=NULL, data=NULL,
                             geom=GeomInteractiveText, position="identity",
-                            node, label, offset, align, angle, 
-                            horizontal, ...,
+                            node, label, offset = 0, align = FALSE, angle = "auto",
+                            horizontal = TRUE, ...,
                             show.legend=NA, inherit.aes=FALSE,
                             na.rm=FALSE, parse=FALSE) {
   # columns from ggplot data data.frame.
-  default_aes <- aes(x = !!sym("x"), y = !!sym("y"), group = 1)
+  default_aes <- aes(x = !!sym("x"), y = !!sym("y"), node = !!sym("node"),
+                     parent = !!sym("parent"), group = 1)
   if (is.null(mapping)) {
     mapping <- default_aes
   } else {
@@ -180,7 +184,8 @@ stat_cladeBar2 <- function(mapping=NULL, data=NULL,
                            node, offset, align, ...,
                            show.legend=NA, inherit.aes=FALSE, na.rm=FALSE,
                            arrow=NULL, arrow.fill=NULL) {
-  default_aes <- aes(x = !!sym("x"), y = !!sym("y"), xend = !!sym("x"), yend = !!sym("y"), group = 1)
+  default_aes <- aes(x = !!sym("x"), y = !!sym("y"), xend = !!sym("x"), yend = !!sym("y"),
+                     node = !!sym("node"), parent = !!sym("parent"), group = 1)
   if (is.null(mapping)) {
     mapping <- default_aes
   } else {
@@ -212,6 +217,13 @@ StatCladeText2 <- ggproto("StatCladeText2", Stat,
 
                           compute_group = function(self, data, scales, node, label, offset, align, angle_, horizontal) {
                             df <- get_cladelabel2_position_label(data, node, offset, align, adjustRatio = 1.2, angle=angle_, horizontal)
+                            ## node/parent are mapped as aesthetics so the stat
+                            ## data carries the tree columns; keep them in the
+                            ## result to avoid "aesthetics dropped" warnings.
+                            if (!"node" %in% names(df)) df$node <- node
+                            if (!"parent" %in% names(df)) {
+                                df$parent <- data$parent[match(node, data$node)]
+                            }
 
                             # computer_group does not need to return df$label as label is declared in the geom_cladelabel2() function.
                             # The data.frame returned by computer_group() does not override the variables explicitly specified in the geom_cladelabel2()
@@ -235,6 +247,10 @@ StatCladeBar2 <- ggproto("StatCladeBar2", Stat,
 
                         compute_group = function(self, data, scales, params, node, offset, align) {
                           df <- get_cladelabel2_position_bar(data, node, offset, align, adjustRatio=1.1)
+                          if (!"node" %in% names(df)) df$node <- node
+                          if (!"parent" %in% names(df)) {
+                              df$parent <- data$parent[match(node, data$node)]
+                          }
                           return(df)
                         }
 )
@@ -321,6 +337,13 @@ get_cladelabel2_position_bar <- function(data, node, offset, align, adjustRatio)
 
 # Get clade subtree arc angles and maximum radius from clade node to all other clade nodes.
 get_cladelabel2_position_ <- function(data, node) {
+  data <- as.data.frame(data)
+  if (!"label" %in% names(data)) {
+    data[["label"]] <- as.character(data$node)
+  }
+  if (!inherits(data, "tbl_tree")) {
+    data <- structure(data, class = c("tbl_tree", class(data)))
+  }
   geom <- clade_geometry(data, node)
   data.frame(r = geom$radius,
              root_radius = geom$root_radius,

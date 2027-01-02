@@ -208,7 +208,7 @@ ggplot_add.hybrid_edge <- function(object, plot, object_name, ...) {
     }
 
     if ("edge_type" %in% names(edges))
-        edges <- edges[edges$edge_type == "hybrid_minor", , drop = FALSE]
+        edges <- edges[!is.na(edges$edge_type) & edges$edge_type == "hybrid_minor", , drop = FALSE]
 
     params <- c(list(data = edges, mapping = object$mapping), object$params)
     layer <- do.call(ggplot2::geom_curve, params)

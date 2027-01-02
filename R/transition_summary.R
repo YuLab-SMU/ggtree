@@ -45,7 +45,15 @@ transition_summary <- function(x, trait, as_matrix = FALSE) {
              call. = FALSE)
     }
     state <- d[[trait]]
-    parent_index <- match(d$parent, d$node)
+    if (".id" %in% names(d) && length(unique(d$.id)) > 1L) {
+        parent_index <- seq_len(nrow(d))
+        for (id in unique(d$.id)) {
+            idx <- which(d$.id == id)
+            parent_index[idx] <- idx[match(d$parent[idx], d$node[idx])]
+        }
+    } else {
+        parent_index <- match(d$parent, d$node)
+    }
     root <- is.na(parent_index) | d$parent == d$node
     changed <- !root &
                !is.na(state) & !is.na(state[parent_index]) &

@@ -71,6 +71,21 @@
                        right         = right,
                        branch.length = branch.length,
                        mrsd          = mrsd)
+    ## Re-apply the recorded Cartesian rotate/flip transforms so the format
+    ## painter keeps the rotated/flipped pose of the tree.
+    ops <- get0("xy_ops", envir = pg$plot_env, inherits = FALSE)
+    if (!is.null(ops) && length(ops) > 0L) {
+        pg$plot_env <- build_new_plot_env(pg$plot_env)
+        assign("xy_ops", list(), envir = pg$plot_env)
+        assign("xy_orig_data", pg$data, envir = pg$plot_env)
+        for (op in ops) {
+            if (isTRUE(op$flip)) {
+                pg <- rotate_plot_xy(pg, flip = TRUE)
+            } else {
+                pg <- rotate_plot_xy(pg, angle = op$angle)
+            }
+        }
+    }
     return(pg)
 }
 
@@ -150,7 +165,13 @@
         t_key <- as.character(df_sub$label[valid_tree])
         d_key <- as.character(.data[[1L]][valid_data])
 
-        has_name_collision <- any(data_rest_nms %in% c("label", "y"))
+        ## Annotation columns whose names collide with the tree's alignment
+        ## columns (`label`, `y`) must not clobber them: keep the tree's label
+        ## and y for alignment and expose the annotation columns under their
+        ## own names. `.panel` is handled by the caller and ignored.
+        collided <- intersect(data_rest_nms, c("label", "y", ".panel"))
+        annot_nms <- setdiff(data_rest_nms, c("label", "y", ".panel"))
+        has_name_collision <- length(collided) > 0L
         if (!has_name_collision && anyDuplicated(t_key) == 0L) {
             ## O(N + M) hash-indexed join & direct column construction (avoids base::merge string sort)
             m_idx <- match(d_key, t_key)
@@ -188,8 +209,24 @@
             res <- merge(
                 df_sub[valid_tree, , drop = FALSE],
                 .data[valid_data, , drop = FALSE],
-                by.x = "label", by.y = 1
+                by.x = "label", by.y = 1,
+                sort = FALSE
             )
+            if ("y.x" %in% names(res)) {
+                res$y <- res$y.x
+                res$y.x <- NULL
+            }
+            ## News 4.5.3: annotation data supplies values for columns that
+            ## also exist in the tree data. `merge()` renames the annotation
+            ## copies to `*.y`; put them back under the user-facing names so
+            ## `aes(label = label)` sees the supplied labels.
+            for (nm in c("label", "y")) {
+                col_y <- paste0(nm, ".y")
+                if (col_y %in% names(res)) {
+                    res[[nm]] <- res[[col_y]]
+                    res[[col_y]] <- NULL
+                }
+            }
             res[[".panel"]] <- rep(panel_val, nrow(res))
             res <- res[order(res$y), , drop = FALSE]
         }

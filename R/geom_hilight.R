@@ -447,11 +447,12 @@ get_clade_position_ <- function(data, node, reverse=FALSE) {
     y <- sp.df$y
 
     if ("branch.length" %in% colnames(data)) {
+        bl_half <- .bl_half_x(data, i)
         if (reverse){
             xmin <- min(x, na.rm=TRUE)
-            xmax <- max(x, na.rm=TRUE) + data[["branch.length"]][i]/2
+            xmax <- max(x, na.rm=TRUE) + bl_half
         }else{
-            xmin <- min(x, na.rm=TRUE) - data[["branch.length"]][i]/2
+            xmin <- min(x, na.rm=TRUE) - bl_half
             xmax <- max(x, na.rm=TRUE)
         }
     } else {

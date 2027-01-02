@@ -119,13 +119,29 @@ ggdensitree <- function(data=NULL, mapping=NULL, layout="slanted", tip.order='mo
 			res <- stats::cmdscale(distances, k=1)
 			
 			tip.order <- first.label[order(res[,1])]
-		} else if (as.numeric(tip.order) && tip.order <= length(trees)) {
-			labels <- trees.f[[tip.order]] %>%
-				dplyr::filter(.data$isTip) %>%
-				dplyr::pull(.data$label)
-			
-			tip.order <- labels[as.integer(trees.f[[tip.order]]$y)]
+		} else {
+			num <- suppressWarnings(as.numeric(tip.order))
+			if (!is.na(num) && num >= 1 && num <= length(trees)) {
+				tip.order <- trees.f[[as.integer(num)]] %>%
+					dplyr::filter(.data$isTip) %>%
+					dplyr::arrange(.data$y) %>%
+					dplyr::pull(.data$label)
+			}
 		}
+	}
+
+	## Complete a partial character tip.order and cover tips that appear in
+	## only some of the trees, so no tip silently gets y = NA.
+	first_tips <- trees.f[[1]] %>%
+		dplyr::filter(.data$isTip) %>%
+		dplyr::arrange(.data$y) %>%
+		dplyr::pull(.data$label)
+	all_tips <- unique(unlist(lapply(trees.f, function(x) {
+		x$label[x$isTip]
+	})))
+	if (is.character(tip.order) && length(tip.order) > 0) {
+		missing <- setdiff(c(first_tips, all_tips), tip.order)
+		if (length(missing) > 0) tip.order <- c(tip.order, missing)
 	}
 	
 	## reorder tips (and shift x id align tips)

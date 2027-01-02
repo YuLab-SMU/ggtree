@@ -19,10 +19,17 @@ fortify.phylo <- function(model, data,
                           root.position = 0,
                           ...) {
 
-    tree_layout(model, data, layout = layout, ladderize = ladderize,
+    res <- tree_layout(model, data, layout = layout, ladderize = ladderize,
                 right = right, branch.length = branch.length, mrsd = mrsd,
                 as.Date = as.Date, yscale = yscale, root.position = root.position,
                 ...)
+    if (!is.data.frame(res)) {
+        res <- as.data.frame(res)
+    }
+    if (identical(branch.length, "none")) {
+        attr(res, "bl_none") <- TRUE
+    }
+    res
 }
 
 
@@ -40,10 +47,12 @@ fortify.multiPhylo <-  function(model, data,
     } else {
         names(df.list) <- names(model)
     }
+    bl_none <- any(vapply(df.list, function(x) isTRUE(attr(x, "bl_none")), logical(1)))
     df <- do.call("rbind", df.list)
     df$.id <- rep(names(df.list), times=sapply(df.list, nrow))
     df$.id <- factor(df$.id, levels=names(df.list))
     attr(df, "layout") <- layout
+    if (bl_none) attr(df, "bl_none") <- TRUE
     return(df)
 }
 

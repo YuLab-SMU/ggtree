@@ -252,6 +252,7 @@ collapse.ggtree <- function(x=NULL, node, mode = "none", clade_name = NULL, heig
     attr(tree_view, mode_attr) <- mode
     attr(tree_view, height_attr) <- if (adjusted_height) collapsed_span else NULL
     attr(tree_view, node_attr) <- if (adjusted_height) node_data else NULL
+    attr(tree_view, paste0("collapse_anchor_", node)) <- df$y[node_idx]
 
     tree_view
 }
@@ -287,6 +288,20 @@ expand <- function(tree_view=NULL, node) {
     }
     df <- tree_view$data
 
+    anchor <- attr(tree_view, paste0("collapse_anchor_", node))
+    cur_node_idx <- match(node, df$node)
+    node_shift <- 0
+    if (!is.null(anchor) && !is.na(cur_node_idx) && !is.na(df$y[cur_node_idx])) {
+        node_shift <- df$y[cur_node_idx] - anchor
+    }
+    if (node_shift != 0) {
+        sp.df <- sp.df
+        sp.df$y <- sp.df$y + node_shift
+        if (!is.null(node_data)) {
+            node_data$y <- node_data$y + node_shift
+        }
+    }
+
     if (mode == "none" || !is.null(collapsed_span)) {
         sp_y <- range(sp.df$y)
         original_span <- diff(sp_y)
@@ -313,6 +328,7 @@ expand <- function(tree_view=NULL, node) {
     attr(tree_view, mode_attr) <- NULL
     attr(tree_view, height_attr) <- NULL
     attr(tree_view, node_attr) <- NULL
+    attr(tree_view, paste0("collapse_anchor_", node)) <- NULL
     return(tree_view)
 }
 

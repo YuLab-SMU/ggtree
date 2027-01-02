@@ -4,9 +4,15 @@ ggplot_add.tanglelink <- function(object, plot, object_name, ...) {
     dat <- object$data
 
     if (is.null(dat)) {
-        dat <- attr(plot$data, "tangle_assoc")
-        if (is.null(dat)) {
-            stop("No tanglegram association data is attached to the plot.", call. = FALSE)
+        if (!is.null(object$left) && !is.null(object$right)) {
+            dat <- data.frame(left = object$left, right = object$right,
+                              stringsAsFactors = FALSE)
+            dat <- .resolve_assoc_endpoints(plot$data, .normalize_tangle_assoc(dat))
+        } else {
+            dat <- attr(plot$data, "tangle_assoc")
+            if (is.null(dat)) {
+                stop("No tanglegram association data is attached to the plot.", call. = FALSE)
+            }
         }
     } else {
         dat <- as.data.frame(dat, stringsAsFactors = FALSE)

@@ -86,20 +86,23 @@ StatRootEdge <- ggproto("StatRootEdge", Stat,
                         compute_panel = function(self, data, scales, params, rootedge) {
                             # check whether the x of tree is reversed.
                             reverseflag <- check_reverse(data)
-                            d <- data[data$parent == data$node,]
+                            d <- data[data$parent == data$node, , drop = FALSE]
                             if (is.null(rootedge)) {
                                 rootedge <- d$branch.length
                             }
-                            if (is.null(rootedge)) {
-                                xend <- d$x
-                            } else if (is.na(rootedge)) {
+                            if (is.null(rootedge) || length(rootedge) == 0L) {
                                 xend <- d$x
                             } else {
-                                # check whether the x of tree is reversed.
-                                if (reverseflag){
-                                    xend <- d$x + rootedge
-                                }else{
-                                    xend <- d$x - rootedge
+                                rootedge <- rep_len(rootedge, nrow(d))
+                                no_len <- is.na(rootedge)
+                                xend <- d$x
+                                if (any(!no_len)) {
+                                    # check whether the x of tree is reversed.
+                                    if (reverseflag){
+                                        xend[!no_len] <- d$x[!no_len] + rootedge[!no_len]
+                                    }else{
+                                        xend[!no_len] <- d$x[!no_len] - rootedge[!no_len]
+                                    }
                                 }
                             }
 

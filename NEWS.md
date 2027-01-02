@@ -17,6 +17,14 @@
 
 -->
 
+# ggtree 4.5.3.001
+
++ keep Cartesian rotate/flip transforms consistent for tip labels, clade labels, highlights and layers added after `layout_rotate()`/`layout_flip()`, and handle multi-tree node IDs in `ggtree()` angles and transition summaries (2027-01-02, Sat)
++ invalidate cached builds when transformed layer positions fall outside the trained scale limits, avoiding clipped annotations from stale caches (2027-01-02, Sat)
++ fix clade labels, highlights, root edges, tree scales, insets, facet panels and tanglegrams under `branch.length = "none"`, reversed axes, custom parameters, missing taxa and preserved layers (2027-01-02, Sat)
++ keep clade collapse/expand anchors, `ggdensitree()` tip order and `multiplot()` labels stable for partial trees and non-tree ggplot panels (2027-01-02, Sat)
++ `geom_cladelabel2()` and `geom_balance()` accept stat data without `label`; `geom_facet()` and `facet_plot()` preserve panel row order and ggplot2 4.0 label sizing (2027-01-02, Sat)
+
 # ggtree 4.5.3
 
 + `facet_widths()` now uses ggplot2's native panel sizing, resolves named widths in display order and keeps facets editable after resizing (2026-12-30, Wed, #685)

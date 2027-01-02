@@ -130,11 +130,94 @@ geom_tiplab_as_ylab <- function(hjust = 0, position = "right", ...) {
               )
 }
 
+## Build x/y mapping quosures for a tip-label layer. Without a Cartesian
+## rotate/flip transform the historical expressions are used. After a
+## transform, the outward offset must follow the transformed branch direction
+## instead of the original x axis.
+.tiplab_xy_quos <- function(xy_ops = list(), align = FALSE) {
+    if (is.null(xy_ops)) xy_ops <- list()
+    if (length(xy_ops) == 0L) {
+        if (align) {
+            return(list(x = quote(max(x, na.rm = TRUE) + diff(range(x, na.rm = TRUE))/200),
+                        y = quote(y)))
+        }
+        return(list(x = quote(x + diff(range(x, na.rm = TRUE))/200),
+                    y = quote(y)))
+    }
+    v <- .xy_ops_vector(xy_ops)
+    ox <- v[1]; oy <- v[2]
+    eps <- 1e-8
+    if (align) {
+        if (abs(oy) > abs(ox)) {
+            y <- if (oy > 0) quote(max(y, na.rm = TRUE) + diff(range(y, na.rm = TRUE))/200)
+                 else quote(min(y, na.rm = TRUE) - diff(range(y, na.rm = TRUE))/200)
+            return(list(x = quote(x), y = y))
+        }
+        x <- if (ox > 0) quote(max(x, na.rm = TRUE) + diff(range(x, na.rm = TRUE))/200)
+             else quote(min(x, na.rm = TRUE) - diff(range(x, na.rm = TRUE))/200)
+        return(list(x = x, y = quote(y)))
+    }
+    if (abs(ox - 1) < eps && abs(oy) < eps)
+        return(list(x = quote(x + diff(range(x, na.rm = TRUE))/200), y = quote(y)))
+    if (abs(ox + 1) < eps && abs(oy) < eps)
+        return(list(x = quote(x - diff(range(x, na.rm = TRUE))/200), y = quote(y)))
+    if (abs(oy - 1) < eps && abs(ox) < eps)
+        return(list(x = quote(x), y = quote(y + diff(range(y, na.rm = TRUE))/200)))
+    if (abs(oy + 1) < eps && abs(ox) < eps)
+        return(list(x = quote(x), y = quote(y - diff(range(y, na.rm = TRUE))/200)))
+    list(x = bquote(x + .(ox) * diff(range(x, na.rm = TRUE))/200),
+         y = bquote(y + .(oy) * diff(range(y, na.rm = TRUE))/200))
+}
+
+.tiplab_align_segment_quos <- function(xy_ops = list()) {
+    if (is.null(xy_ops)) xy_ops <- list()
+    if (length(xy_ops) == 0L) {
+        return(list(x = quote(max(x, na.rm = TRUE)),
+                    xend = quote(x + diff(range(x, na.rm = TRUE))/200),
+                    y = quote(y), yend = quote(y)))
+    }
+    v <- .xy_ops_vector(xy_ops)
+    ox <- v[1]; oy <- v[2]
+    if (abs(oy) > abs(ox)) {
+        yt <- if (oy > 0) quote(max(y, na.rm = TRUE)) else quote(min(y, na.rm = TRUE))
+        ye <- if (oy > 0) quote(y + diff(range(y, na.rm = TRUE))/200)
+              else quote(y - diff(range(y, na.rm = TRUE))/200)
+        return(list(x = quote(x), xend = quote(x), y = yt, yend = ye))
+    }
+    xt <- if (ox > 0) quote(max(x, na.rm = TRUE)) else quote(min(x, na.rm = TRUE))
+    xe <- if (ox > 0) quote(x + diff(range(x, na.rm = TRUE))/200)
+          else quote(x - diff(range(x, na.rm = TRUE))/200)
+    list(x = xt, xend = xe, y = quote(y), yend = quote(y))
+}
+
+.tiplab_rewrite_mapping <- function(mapping, ops, align = FALSE) {
+    q <- .tiplab_xy_quos(ops, align = align)
+    env <- tryCatch({
+        if (!is.null(mapping) && length(mapping) > 0L)
+            rlang::quo_get_env(mapping[[1]])
+        else rlang::caller_env()
+    }, error = function(e) rlang::caller_env())
+    if (is.null(mapping)) {
+        mapping <- aes()
+    } else {
+        mapping <- mapping[setdiff(names(mapping), c("x", "y"))]
+    }
+    mapping$x <- rlang::new_quosure(q$x, env)
+    mapping$y <- rlang::new_quosure(q$y, env)
+    mapping
+}
+
 geom_tiplab_rectangular <- function(mapping=NULL, hjust = 0,  align = FALSE, 
                                     linetype = "dotted", linesize=0.5, geom="text",  
                                     offset=0, #family = "", fontface = "plain", 
-                                    node="external", elbow = TRUE, from_parent = TRUE, ...) {
+                                    node="external", elbow = TRUE, from_parent = TRUE,
+                                    per_id = FALSE, xy_ops = list(), ...) {
     params <- list(...)
+    ## The documented parameter is `check.overlap`; ggplot2's geom uses
+    ## `check_overlap`. Accept both spellings.
+    if ("check.overlap" %in% names(params) && !"check_overlap" %in% names(params)) {
+        names(params)[names(params) == "check.overlap"] <- "check_overlap"
+    }
     if ("nudge_x" %in% names(params)){
         if (offset != 0){
             cli_alert_warning("Both {.code nudge_x} and {.code offset} arguments are provided.
@@ -167,13 +250,27 @@ geom_tiplab_rectangular <- function(mapping=NULL, hjust = 0,  align = FALSE,
 
     nodelab <- node
     x <- y <- label <- isTip <- node <- NULL
-    if (align == TRUE) {
-        self_mapping <- aes(x = max(x, na.rm=TRUE) + diff(range(x, na.rm=TRUE))/200, y = y,
-                            label = label, node = node)#, subset = isTip)
+    ## For multi-tree plots each tree (`.id`) must align to its own longest
+    ## tip; use a per-id max/range instead of the global one.
+    if (isTRUE(per_id)) {
+        .max_x <- quote(ave(x, .id, FUN = function(v) max(v, na.rm = TRUE)))
+        .rng_x <- quote(ave(x, .id, FUN = function(v) diff(range(v, na.rm = TRUE))))
+    } else {
+        .max_x <- quote(max(x, na.rm = TRUE))
+        .rng_x <- quote(diff(range(x, na.rm = TRUE)))
     }
-    else {
-        self_mapping <- aes(x = x + diff(range(x, na.rm=TRUE))/200, y= y,
-                            label = label, node = node)#, subset = isTip)
+    if (length(xy_ops) == 0L) {
+        if (align == TRUE) {
+            self_mapping <- aes(x = !! .max_x + !! .rng_x/200, y = y,
+                                label = label, node = node)#, subset = isTip)
+        }
+        else {
+            self_mapping <- aes(x = x + !! .rng_x/200, y= y,
+                                label = label, node = node)#, subset = isTip)
+        }
+    } else {
+        q <- .tiplab_xy_quos(xy_ops, align = align)
+        self_mapping <- aes(x = !!q$x, y = !!q$y, label = label, node = node)
     }
     subset <- switch(nodelab,
                      internal = aes(subset = !isTip),
@@ -196,12 +293,23 @@ geom_tiplab_rectangular <- function(mapping=NULL, hjust = 0,  align = FALSE,
     show_segment <- FALSE
     if (align && (!is.na(linetype) && !is.null(linetype))) {
         show_segment <- TRUE
-        segment_mapping <- aes(x = max(x, na.rm=TRUE),
-                               xend = x + diff(range(x, na.rm=TRUE))/200,
-                               y = y, yend = y,
-                               node = node,
-                               label = label,
-                               subset = isTip)
+        seg_nudge_y <- params$nudge_y
+        if (is.null(seg_nudge_y)) seg_nudge_y <- 0
+        if (length(xy_ops) == 0L) {
+            segment_mapping <- aes(x = !! .max_x,
+                                   xend = x + !! .rng_x/200,
+                                   y = y, yend = y + !!seg_nudge_y,
+                                   node = node,
+                                   label = label,
+                                   subset = isTip)
+        } else {
+            sq <- .tiplab_align_segment_quos(xy_ops)
+            segment_mapping <- aes(x = !!sq$x, xend = !!sq$xend,
+                                   y = !!sq$y, yend = !!sq$yend,
+                                   node = node,
+                                   label = label,
+                                   subset = isTip)
+        }
         if (!is.null(text_mapping))
             segment_mapping <- modifyList(segment_mapping, text_mapping)
     }
@@ -230,8 +338,14 @@ geom_tiplab_rectangular <- function(mapping=NULL, hjust = 0,  align = FALSE,
             label_layer$mapping <- modifyList(label_layer$mapping,
                                               aes(parent = parent))
         }
+        ev <- if (length(xy_ops) > 0L) {
+            v <- .xy_ops_vector(xy_ops)
+            abs(v[2]) > abs(v[1])
+        } else FALSE
         label_layer$geom <- tiplab_geom(label_layer$geom, elbow = elbow,
-                                        auto_angle = auto_angle)
+                                        auto_angle = auto_angle,
+                                        align = isTRUE(align),
+                                        elbow_vertical = ev)
     }
     list(
         if (show_segment){

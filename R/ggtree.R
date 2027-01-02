@@ -184,6 +184,10 @@ ggtree <- function(tr,
 
     if (layout == "circular" || layout == "radial") {
         p <- p + layout_circular()
+        if (layout == "radial") {
+            p$plot_env <- build_new_plot_env(p$plot_env)
+            assign("layout", "radial", envir = p$plot_env)
+        }
     } else if (layout == 'inward_circular') {
         p <- p + layout_inward_circular(xlim = xlim)
     } else if (layout == "fan") {
@@ -198,9 +202,17 @@ ggtree <- function(tr,
         p <- p + ggplot2::coord_fixed()
         if ("angle" %in% names(p$data)) {
             d <- p$data
-            pn <- d[d$parent, ]
-            dy <- pn$y - d$y
-            dx <- pn$x - d$x
+            pidx <- seq_len(nrow(d))
+            if (".id" %in% names(d)) {
+                for (id in unique(d$.id)) {
+                    idx <- which(d$.id == id)
+                    pidx[idx] <- idx[match(d$parent[idx], d$node[idx])]
+                }
+            } else {
+                pidx <- match(d$parent, d$node)
+            }
+            dy <- d$y[pidx] - d$y
+            dx <- d$x[pidx] - d$x
             angle <- atan2(dy, dx) * 180 / pi + 180
             p$data$angle <- angle
         }

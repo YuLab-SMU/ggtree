@@ -80,12 +80,19 @@ plot_fantrees <- function(uppertree, lowertree) {
 get_heatmap_column_position <- function(treeview, by="bottom") {
     by %<>% match.arg(c("bottom", "top"))
 
-    mapping <- attr(treeview, "mapping")
+    mapping <- attr(treeview, "data_axis")
+    if (is.null(mapping)) mapping <- attr(treeview, "mapping")
     if (is.null(mapping)) {
         stop("treeview is not an output of `gheatmap`...")
     }
-
-    colnames(mapping) <- c("label", "x")
+    if (is.list(mapping) && all(c("from", "to") %in% names(mapping))) {
+        mapping <- data.frame(label = as.character(mapping$from),
+                              x = mapping$to,
+                              stringsAsFactors = FALSE)
+    } else {
+        mapping <- as.data.frame(mapping, stringsAsFactors = FALSE)
+        colnames(mapping) <- c("label", "x")
+    }
     if (by == "bottom") {
         mapping$y <- 0
     } else {

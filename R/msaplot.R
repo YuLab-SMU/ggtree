@@ -93,8 +93,14 @@ msaplot <- function(p, fasta, offset = 0, width = 1, color = NULL, window = NULL
     ##     width <- (df$x %>% range %>% diff)/500
     ## }
 
-    ## convert width to width of each cell
-    width <- width * (df$x %>% range() %>% diff()) / diff(window)
+    ## convert width to width of each cell. `width` is the total width of the
+    ## alignment relative to the tree width (`width = 1` means equal length),
+    ## divided over the number of displayed columns.
+    n_slice <- length(slice)
+    if (n_slice == 0L) {
+        stop("`window` selects no alignment columns.", call. = FALSE)
+    }
+    width <- width * (df$x %>% range() %>% diff()) / n_slice
 
     df <- df[df$isTip, ]
     start <- max(df$x) * 1.02 + offset

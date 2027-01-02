@@ -69,7 +69,15 @@ ggplot_add.transition_layer <- function(object, plot, object_name, ...) {
         stop("column `", trait, "` was not found in the tree data", call. = FALSE)
     }
     state <- d[[trait]]
-    parent_index <- match(d$parent, d$node)
+    if (".id" %in% names(d) && length(unique(d$.id)) > 1L) {
+        parent_index <- seq_len(nrow(d))
+        for (id in unique(d$.id)) {
+            idx <- which(d$.id == id)
+            parent_index[idx] <- idx[match(d$parent[idx], d$node[idx])]
+        }
+    } else {
+        parent_index <- match(d$parent, d$node)
+    }
     parent_state <- state[parent_index]
     root <- is.na(parent_index) | d$parent == d$node
     changed <- !root &
@@ -101,6 +109,9 @@ ggplot_add.transition_layer <- function(object, plot, object_name, ...) {
     )
     if (!is.null(support)) {
         seg$.support <- support
+    }
+    if (".id" %in% names(d)) {
+        seg$.id <- d$.id[changed_idx]
     }
     if (".panel" %in% names(d)) {
         seg$.panel <- factor("Tree", levels = levels(d$.panel))

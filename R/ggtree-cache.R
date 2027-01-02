@@ -172,13 +172,23 @@
         (!is.null(sy) && isTRUE(sy$is_discrete()))) return(NULL)
     d <- plot_old@scales$transform_df(d)
     pp <- layout$panel_params[[1]]
+    ## Use the trained scale range (not the panel range with expansion). A new
+    ## layer whose positions fall outside the limits of the cached scales would
+    ## be censored / clipped there, so such a layer must trigger a full rebuild.
+    scale_range <- function(sc, fallback) {
+        r <- tryCatch(sc$get_limits(), error = function(e) NULL)
+        if (!is.null(r) && length(r) == 2L && is.numeric(r)) return(r)
+        fallback
+    }
+    x_range <- scale_range(sx, pp$x.range)
+    y_range <- scale_range(sy, pp$y.range)
     rng_ok <- function(v, r) {
         if (is.null(v) || !length(v)) return(TRUE)
         if (!is.numeric(v)) return(FALSE)
         all(is.na(v) | (v >= min(r) & v <= max(r)))
     }
-    if (!isTRUE(rng_ok(d$x, pp$x.range)) ||
-        !isTRUE(rng_ok(d$y, pp$y.range))) return(NULL)
+    if (!isTRUE(rng_ok(d$x, x_range)) ||
+        !isTRUE(rng_ok(d$y, y_range))) return(NULL)
     d <- expose_data(list(d))[[1]]
     d <- l$compute_statistic(d, layout)
     d <- l$map_statistic(d, plot_old)
@@ -186,6 +196,15 @@
     d <- l$compute_position(d, layout)
     d <- ignore_data(list(d))[[1]]
     d <- layout$map_position(list(d))[[1]]
+    ## Reject values produced by the stat/position step that still fall
+    ## outside the trained scale range.
+    rng_ok2 <- function(v, r) {
+        if (is.null(v) || !length(v)) return(TRUE)
+        if (!is.numeric(v)) return(FALSE)
+        all(is.na(v) | (v >= min(r) & v <= max(r)))
+    }
+    if (!isTRUE(rng_ok2(d$x, x_range)) || !isTRUE(rng_ok2(d$xend, x_range)) ||
+        !isTRUE(rng_ok2(d$y, y_range)) || !isTRUE(rng_ok2(d$yend, y_range))) return(NULL)
     nps <- plot_old@scales$non_position_scales()
     if (nps$n() > 0) d <- nps$map_df(d)
     d <- expose_data(list(d))[[1]]

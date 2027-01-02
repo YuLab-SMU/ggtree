@@ -20,8 +20,22 @@ facet_labeller <- function(p, label) {
         return(lbs[value])
     }
 
-    p + facet_grid(cols=vars(factor(.data$.panel, levels=levels(p$data$.panel))),
-                   scales="free_x",labeller = as_labeller(lbs))
+    ## Preserve the existing facet layout: facet_plot(align = "x") stacks the
+    ## panel below the tree (rows = .panel, free y), align = "y" puts it to the
+    ## right (cols = .panel, free x). Only relabel, do not move panels.
+    f <- p$facet
+    has_rows <- !is.null(f$params$rows) && length(f$params$rows) > 0L
+    has_cols <- !is.null(f$params$cols) && length(f$params$cols) > 0L
+    if (has_rows && !has_cols) {
+        p + facet_grid(rows=vars(factor(.data$.panel, levels=levels(p$data$.panel))),
+                       scales="free_y", labeller = as_labeller(lbs))
+    } else if (has_cols && !has_rows) {
+        p + facet_grid(cols=vars(factor(.data$.panel, levels=levels(p$data$.panel))),
+                       scales="free_x", labeller = as_labeller(lbs))
+    } else {
+        p + facet_grid(cols=vars(factor(.data$.panel, levels=levels(p$data$.panel))),
+                       scales="free_x", labeller = as_labeller(lbs))
+    }
 }
 
 

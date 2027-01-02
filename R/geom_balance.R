@@ -103,6 +103,15 @@ get_balance_position <- function(data, node) {
 ## direction either (1 for 'up' or 2 for 'down')
 ## @author Justin Silverman and modified by Guangchuang Yu
 get_balance_position_ <- function(data, node, direction) {
+    ## tidytree's tbl_tree helpers expect a `label` column; the balance stat
+    ## data holds only tree coordinates, so add the column when missing.
+    data <- as.data.frame(data)
+    if (!"label" %in% names(data)) {
+        data[["label"]] <- as.character(data$node)
+    }
+    if (!inherits(data, "tbl_tree")) {
+        data <- structure(data, class = c("tbl_tree", class(data)))
+    }
     ## ch <- tryCatch(getChild.df(data, node), error=function(e) NULL)
     ch <- tryCatch(.child.tbl_tree(data, node)$node, error=function(e) NULL)
 
@@ -133,7 +142,7 @@ get_balance_position_ <- function(data, node, direction) {
     ## x.n <- n.df$x
 
     if ("branch.length" %in% colnames(data)) {
-        xmin <- min(x)-data[i, "branch.length"]/2
+        xmin <- min(x) - .bl_half_x(data, i)
     } else {
         xmin <- min(sp.df$branch)
     }

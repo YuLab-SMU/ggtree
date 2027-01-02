@@ -6,11 +6,8 @@ context('aes(subset)')
 ## `aes(subset = group == "a")` failed with `object 'a' not found`.
 ## fixed in 1a116a8 ("using aes instead of aes_string"); these tests lock it in.
 
-library(ape)
-library(tidytree)
-
 set.seed(1)
-tr <- rtree(10)
+tr <- ape::rtree(10)
 tree_info <- data.frame(
     label           = paste0("t", 1:10),
     group_character = c(rep("group1", 3), rep("group2", 4), rep("group3", 3))
@@ -18,7 +15,7 @@ tree_info <- data.frame(
 tree_info$group_factor  <- factor(tree_info$group_character)
 tree_info$group_integer <- as.integer(gsub("group", "", tree_info$group_character))
 tree_info$in_group2     <- tree_info$group_character == "group2"
-tr_plus_info <- left_join(tr, tree_info, by = "label")
+tr_plus_info <- tidytree::left_join(tr, tree_info, by = "label")
 
 ## number of rows in the (single) layer that carries a `subset` aesthetic
 n_subsetted <- function(p) {
@@ -86,9 +83,9 @@ test_that("aes(subset=) resolves variables from the calling frame (#705)", {
 
 test_that("aes(subset=) subsets to tips only for treedataList + facet_wrap (#699)", {
     set.seed(2020)
-    x <- rtree(30)
+    x <- ape::rtree(30)
     d <- data.frame(label = x$tip.label, var1 = abs(rnorm(30)), var2 = abs(rnorm(30)))
-    tree <- full_join(x, d, by = "label")
+    tree <- dplyr::full_join(x, d, by = "label")
     trs <- list(TREE1 = tree, TREE2 = tree)
     class(trs) <- "treedataList"
 
@@ -96,7 +93,7 @@ test_that("aes(subset=) subsets to tips only for treedataList + facet_wrap (#699
         geom_tippoint(aes(subset = .id == "TREE1", colour = var1)) +
         ggplot2::scale_colour_gradient(low = "blue", high = "red") +
         ggnewscale::new_scale_colour() +
-        geom_tippoint(aes(colour = var2), data = td_filter(.id == "TREE2")) +
+        geom_tippoint(aes(colour = var2), data = ggtree::td_filter(.id == "TREE2")) +
         ggplot2::scale_colour_viridis_c()
 
     b <- ggplot_build(p)

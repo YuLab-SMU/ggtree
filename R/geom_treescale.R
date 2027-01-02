@@ -35,7 +35,7 @@ geom_treescale <- function(x=NULL, y=NULL, width=NULL, offset=NULL,
     mapping <- default_aes
 
     ly <- list(
-            stat_treeScaleLine(xx=x, yy=y, width=width, color=color, offset=offset, size=linesize,
+            stat_treeScaleLine(xx=x, yy=y, width=width, color=color, offset=offset, linewidth=linesize,
                                offset.label=offset.label, labelname=label,
                                mapping=mapping, data=data,
                                position=position, show.legend = show.legend,
@@ -197,13 +197,17 @@ get_treescale_position <- function(data, xx, yy, width, offset=NULL, offset.labe
     }
 
     if (is.null(width) || is.na(width)) {
-        d <- dx/10
-        n <- 0
-        while (d < 1) {
-            d <- d*10
-            n <- n + 1
+        if (!is.finite(dx) || dx <= 0) {
+            d <- 0
+        } else {
+            d <- dx/10
+            n <- 0
+            while (d < 1) {
+                d <- d*10
+                n <- n + 1
+            }
+            d <- floor(d)/(10^n)
         }
-        d <- floor(d)/(10^n)
     } else {
         d <- width
     }

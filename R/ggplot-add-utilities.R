@@ -435,12 +435,25 @@ build_cladeids_df <- function(trdf, nodeids, row_ids = seq_along(nodeids), bulk 
     return(do.call("rbind", dat))
 }
 
+## Half the branch length of the root of each clade, used to extend highlight
+## boxes to the middle of the root branch. Under `branch.length = "none"` the
+## x coordinate is a topological depth, so the raw branch length column does
+## not describe the plotted geometry; use the x distance instead.
+.bl_half_x <- function(trdf, root_rows) {
+    if (isTRUE(attr(trdf, "bl_none"))) {
+        r <- trdf[root_rows, , drop = FALSE]
+        pidx <- match(r$parent, trdf$node)
+        return(abs(r$x - trdf$x[pidx]) / 2)
+    }
+    trdf[["branch.length"]][root_rows] / 2
+}
+
 build_cladeids_df2 <- function(trdf, nodeids, row_ids = seq_along(nodeids), bulk = NULL){
     if (length(nodeids) == 0L) return(NULL)
     flagreverse <- check_reverse(data = trdf)
     b <- .compute_clade_bounds_bulk(trdf, nodeids, bulk = bulk)
     if ("branch.length" %in% colnames(trdf)) {
-        bl_half <- trdf[["branch.length"]][b$root_row] / 2
+        bl_half <- .bl_half_x(trdf, b$root_row)
         bl_half[is.na(bl_half)] <- 0
         if (flagreverse) {
             xmin <- b$xmin
@@ -916,6 +929,13 @@ build_text_layer <- function(data, object, params, layout){
     ## renders the label as a literal string. #709
     if (is.null(text_dot_params$parse)) {
         text_dot_params$parse <- if (is.null(object$parse)) FALSE else object$parse
+    }
+    if (utils::packageVersion("ggplot2") >= "4.0.0" &&
+        "label.size" %in% names(text_dot_params)) {
+        if (is.null(text_dot_params$linewidth)) {
+            text_dot_params$linewidth <- text_dot_params$label.size
+        }
+        text_dot_params$label.size <- NULL
     }
     text_obj <- c(text_obj, text_dot_params)
     ## circular-like layouts rotate the label along the radius; the flip for

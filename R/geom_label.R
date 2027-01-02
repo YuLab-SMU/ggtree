@@ -78,6 +78,22 @@ geom_label2 <- function(mapping = NULL, data = NULL,
     }
 
 
+    params <- list(
+        parse = parse,
+        family = family,
+        label.padding = label.padding,
+        label.r = label.r,
+        na.rm = na.rm,
+        ...)
+    ## ggplot2 >= 4.0 uses the `linewidth` aesthetic for the label border and
+    ## no longer accepts `label.size`; translate it so the documented
+    ## `label.size` argument keeps working without an "unknown parameter"
+    ## warning.
+    if (utils::packageVersion("ggplot2") >= "4.0.0") {
+        if (is.null(params$linewidth)) params$linewidth <- label.size
+    } else {
+        params$label.size <- label.size
+    }
     layer(
         data = data,
         mapping = mapping,
@@ -86,14 +102,7 @@ geom_label2 <- function(mapping = NULL, data = NULL,
         position = position,
         show.legend = show.legend,
         inherit.aes = inherit.aes,
-        params = list(
-            parse = parse,
-            family = family,
-            label.padding = label.padding,
-            label.r = label.r,
-            label.size = label.size,
-            na.rm = na.rm,
-            ...),
+        params = params,
         check.aes = FALSE
     )
 }

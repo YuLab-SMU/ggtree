@@ -193,7 +193,7 @@ StatTreeHorizontal <- ggproto("StatTreeHorizontal", Stat,
                                           ## i.e. every node has its own line segment, even for root.
                                           ## if rootnode = FALSE, the root to itself line segment will be removed.
 
-                                          df <- dplyr::filter(df, .data$node != .rootnode.tbl_tree(df)$node)
+                                          df <- dplyr::filter(df, .data$node != .rootnode_id(df))
                                       }
                                       if (continuous != "none") {
                                           # using ggnewscale new_scale("color") for multiple color scales
@@ -262,7 +262,7 @@ StatTreeVertical <- ggproto("StatTreeVertical", Stat,
                                     df$yend <- y
 
                                     if (!rootnode) {
-                                        df <- dplyr::filter(df, .data$node != .rootnode.tbl_tree(df)$node)
+                                        df <- dplyr::filter(df, .data$node != .rootnode_id(df))
                                     }
 
                                     if (continuous != "none"){
@@ -331,7 +331,7 @@ StatTree <- ggproto("StatTree", Stat,
                             df$yend <- y
 
                             if (!rootnode) {
-                                df <- dplyr::filter(df, .data$node != .rootnode.tbl_tree(df)$node)
+                                df <- dplyr::filter(df, .data$node != .rootnode_id(df))
                             }
                             if (continuous != "none") {
                                 # using ggnewscale new_scale("color") for multiple color scales
@@ -418,6 +418,13 @@ StatTreeEllipse <- ggproto("StatTreeEllipse", Stat,
                            }
                    )
 
+
+.rootnode_id <- function(data) {
+    nodes <- unique(data$node)
+    roots <- setdiff(nodes, data$parent)
+    if (length(roots) == 0L) roots <- nodes[1]
+    roots[1]
+}
 
 setup_tree_data <- function(data) {
     if (nrow(data) == length(unique(data$node)))

@@ -45,7 +45,7 @@ panel_direction <- function(coord, panel_params, x0, y0, x1, y1) {
 }
 
 ## reference point of the last branch segment for every row
-tiplab_add_from <- function(data, elbow) {
+tiplab_add_from <- function(data, elbow, vertical = FALSE) {
     x0 <- y0 <- rep(NA_real_, nrow(data))
     if (all(c("node", "parent") %in% names(data))) {
         i <- if ("PANEL" %in% names(data)) {
@@ -54,8 +54,15 @@ tiplab_add_from <- function(data, elbow) {
         } else {
             match(data$parent, data$node)
         }
-        x0 <- data$x[i]
-        y0 <- if (elbow) data$y else data$y[i]
+        if (isTRUE(elbow) && isTRUE(vertical)) {
+            ## Rotated/flipped elbow layout: the branch reaching the tip is the
+            ## vertical segment from (tip x, parent y) to (tip x, tip y).
+            x0 <- data$x
+            y0 <- data$y[i]
+        } else {
+            x0 <- data$x[i]
+            y0 <- if (elbow) data$y else data$y[i]
+        }
     }
     data$x_from <- x0
     data$y_from <- y0
@@ -96,16 +103,22 @@ tiplab_set_angle <- function(data, panel_params, coord) {
 }
 
 ## wrap a text-like geom so that it orients its labels along the branch
-tiplab_geom <- function(parent, elbow = TRUE, auto_angle = TRUE) {
+tiplab_geom <- function(parent, elbow = TRUE, auto_angle = TRUE, align = FALSE,
+                        elbow_vertical = FALSE) {
     parent_geom <- parent
     default_aes <- parent_geom$default_aes
     default_aes[["parent"]] <- NA_real_   # known aesthetic: no "ignoring" warning
-    ggplot2::ggproto(NULL, parent_geom,
+    ggplot2::ggproto("GeomTiplabWrapper", parent_geom,
         tiplab_elbow = elbow,
         tiplab_auto_angle = auto_angle,
+        tiplab_align = align,
+        tiplab_elbow_vertical = elbow_vertical,
         default_aes = default_aes,
         setup_data = function(self, data, params) {
-            data <- tiplab_add_from(data, isTRUE(self$tiplab_elbow))
+            vertical <- isTRUE(self$tiplab_elbow_vertical) ||
+                        isTRUE(params$tiplab_vertical) ||
+                        isTRUE(attr(data, "tiplab_vertical"))
+            data <- tiplab_add_from(data, isTRUE(self$tiplab_elbow), vertical)
             parent_geom$setup_data(data, params)
         },
         draw_panel = function(self, data, panel_params, coord, ...) {

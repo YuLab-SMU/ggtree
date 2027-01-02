@@ -91,7 +91,7 @@ add_colorbar <- function(p, color, x=NULL, ymin=NULL, ymax=NULL, font.size=4) {
 ## @importFrom colorspace rainbow_hcl
 scale_color_ <- function(phylo, by, low=NULL, high=NULL, na.color=NULL, default.color="darkgrey", interval=NULL) {
     df <- fortify(phylo)
-    vals <- df[, by]
+    vals <- df[[by]]
 
     MIN=min(vals, na.rm=TRUE)
     MAX=max(vals, na.rm=TRUE)

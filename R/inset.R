@@ -40,7 +40,7 @@ geom_inset <- function(insets, width = .1, height = .1, hjust = 0, vjust = 0,
 ##' @importFrom yulab.utils get_fun_from_pkg
 ##' @export
 ##' @author Guangchuang Yu
-inset <- function(tree_view, insets, width, height, hjust=0, vjust=0,
+inset <- function(tree_view, insets, width = .1, height = .1, hjust=0, vjust=0,
                   x="node", reverse_x=FALSE, reverse_y=FALSE) {
 
     if(width < 0 || width > 1)
@@ -65,10 +65,12 @@ inset <- function(tree_view, insets, width, height, hjust=0, vjust=0,
 
     xx <- xx - hjust
     yy <- yy - vjust
-    if (reverse_x)
-        xx <- -xx
-    if (reverse_y)
-        yy <- -yy
+    if (isTRUE(reverse_x)) {
+        insets <- lapply(insets, function(p) p + ggplot2::scale_x_reverse())
+    }
+    if (isTRUE(reverse_y)) {
+        insets <- lapply(insets, function(p) p + ggplot2::scale_y_reverse())
+    }
 
     plot_data <- data.frame(x = xx, y = yy)
     plot_data$label <- unname(insets)

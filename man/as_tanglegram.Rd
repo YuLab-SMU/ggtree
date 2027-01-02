@@ -25,7 +25,7 @@ as_tanglegram.cophylo(
   x,
   ...,
   layout = "rectangular",
-  ladderize = TRUE,
+  ladderize = FALSE,
   preserve_layers = TRUE
 )
 }

@@ -93,75 +93,121 @@ ggplot_add.geom_range <- function(object, plot, object_name, ...) {
 ## Rotate the nodes and the materialised annotation layers of a plot in
 ## Cartesian coordinates. `flip` transposes x and y, otherwise the points
 ## turn by `angle` degrees around the centre of the tree.
-rotate_plot_xy <- function(plot, angle = 0, flip = FALSE) {
-    d <- plot$data
-    if (!"x" %in% names(d) || !"y" %in% names(d)) return(plot)
-
-    cx <- mean(range(d$x, na.rm = TRUE))
-    cy <- mean(range(d$y, na.rm = TRUE))
+.turn_df_xy <- function(df, angle = 0, flip = FALSE, cx = 0, cy = 0) {
+    if (!is.data.frame(df)) return(df)
     a <- angle * pi / 180
     xy <- function(x, y) {
         if (flip) return(list(x = y, y = x))
         list(x = cx + (x - cx)*cos(a) - (y - cy)*sin(a),
              y = cy + (x - cx)*sin(a) + (y - cy)*cos(a))
     }
-
-    turn <- function(df) {
-        if (!is.data.frame(df)) return(df)
-        for (pair in list(c("x", "y"), c("xend", "yend"))) {
-            if (all(pair %in% names(df))) {
-                p <- xy(df[[pair[1]]], df[[pair[2]]])
-                df[[pair[1]]] <- p$x
-                df[[pair[2]]] <- p$y
-            }
+    for (pair in list(c("x", "y"), c("xend", "yend"))) {
+        if (all(pair %in% names(df))) {
+            p <- xy(df[[pair[1]]], df[[pair[2]]])
+            df[[pair[1]]] <- p$x
+            df[[pair[2]]] <- p$y
         }
-        ## geom_hilight keeps a rectangle as four bounds; turn the corners
-        ## and keep the axis-aligned box that contains them.
-        if (all(c("xmin", "xmax", "ymin", "ymax") %in% names(df))) {
-            xs <- list(df$xmin, df$xmin, df$xmax, df$xmax)
-            ys <- list(df$ymin, df$ymax, df$ymin, df$ymax)
-            tx <- ty <- vector("list", 4)
-            for (j in seq_along(tx)) {
-                p <- xy(xs[[j]], ys[[j]])
-                tx[[j]] <- p$x
-                ty[[j]] <- p$y
-            }
-            df$xmin <- do.call(pmin, tx)
-            df$xmax <- do.call(pmax, tx)
-            df$ymin <- do.call(pmin, ty)
-            df$ymax <- do.call(pmax, ty)
-        }
-        ## `branch` is the x of a branch midpoint drawn at the node y, so a
-        ## scalar rotation of it is wrong once the branch no longer lies
-        ## horizontally: recompute it from the turned parent/node below.
-        if (all(c("branch.x", "branch.y") %in% names(df))) {
-            p <- xy(df$branch.x, df$branch.y)
-            df$branch.x <- p$x
-            df$branch.y <- p$y
-        }
-        if ("angle" %in% names(df)) {
-            df$angle <- if (flip) 90 - df$angle else (df$angle + angle) %% 360
-        }
-        ## theta_label is the clade-label angle in half-rotation units (180°)
-        if ("theta_label" %in% names(df)) {
-            df$theta_label <- if (flip) (0.5 - df$theta_label) %% 2 else
-                                      (df$theta_label + angle/180) %% 2
-        }
-        if (".ggtree_auto_angle" %in% names(df)) {
-            auto <- !is.na(df$.ggtree_auto_angle)
-            df$.ggtree_auto_angle[auto] <-
-                if (flip) 90 - df$.ggtree_auto_angle[auto] else
-                    (df$.ggtree_auto_angle[auto] + angle) %% 360
-            if ("angle" %in% names(df) && ".ggtree_horizontal" %in% names(df)) {
-                df$angle[auto] <- mapply(adjust_cladelabel_angle,
-                                         df$.ggtree_auto_angle[auto],
-                                         df$.ggtree_horizontal[auto])
-            }
-        }
-        df
     }
+    ## geom_hilight keeps a rectangle as four bounds; turn the corners
+    ## and keep the axis-aligned box that contains them.
+    if (all(c("xmin", "xmax", "ymin", "ymax") %in% names(df))) {
+        xs <- list(df$xmin, df$xmin, df$xmax, df$xmax)
+        ys <- list(df$ymin, df$ymax, df$ymin, df$ymax)
+        tx <- ty <- vector("list", 4)
+        for (j in seq_along(tx)) {
+            p <- xy(xs[[j]], ys[[j]])
+            tx[[j]] <- p$x
+            ty[[j]] <- p$y
+        }
+        df$xmin <- do.call(pmin, tx)
+        df$xmax <- do.call(pmax, tx)
+        df$ymin <- do.call(pmin, ty)
+        df$ymax <- do.call(pmax, ty)
+    }
+    ## `branch` is the x of a branch midpoint drawn at the node y, so a
+    ## scalar rotation of it is wrong once the branch no longer lies
+    ## horizontally: recompute it from the turned parent/node below.
+    if (all(c("branch.x", "branch.y") %in% names(df))) {
+        p <- xy(df$branch.x, df$branch.y)
+        df$branch.x <- p$x
+        df$branch.y <- p$y
+    }
+    if ("angle" %in% names(df)) {
+        df$angle <- if (flip) 90 - df$angle else (df$angle + angle) %% 360
+    }
+    ## theta_label is the clade-label angle in half-rotation units (180°)
+    if ("theta_label" %in% names(df)) {
+        df$theta_label <- if (flip) (0.5 - df$theta_label) %% 2 else
+                                  (df$theta_label + angle/180) %% 2
+    }
+    if (".ggtree_auto_angle" %in% names(df)) {
+        auto <- !is.na(df$.ggtree_auto_angle)
+        df$.ggtree_auto_angle[auto] <-
+            if (flip) 90 - df$.ggtree_auto_angle[auto] else
+                (df$.ggtree_auto_angle[auto] + angle) %% 360
+        if ("angle" %in% names(df) && ".ggtree_horizontal" %in% names(df)) {
+            df$angle[auto] <- mapply(adjust_cladelabel_angle,
+                                     df$.ggtree_auto_angle[auto],
+                                     df$.ggtree_horizontal[auto])
+        }
+    }
+    df
+}
 
-    plot$data <- turn(d)
+.xy_ops_apply_df <- function(df, ops) {
+    for (op in ops) {
+        df <- .turn_df_xy(df, angle = op$angle, flip = isTRUE(op$flip),
+                          cx = op$cx, cy = op$cy)
+    }
+    df
+}
+
+.xy_ops_vector <- function(ops) {
+    vx <- 1; vy <- 0
+    for (op in ops) {
+        if (isTRUE(op$flip)) {
+            tmp <- vx; vx <- vy; vy <- tmp
+        } else {
+            a <- op$angle * pi / 180
+            nx <- vx*cos(a) - vy*sin(a)
+            ny <- vx*sin(a) + vy*cos(a)
+            vx <- nx; vy <- ny
+        }
+    }
+    c(vx, vy)
+}
+
+.xy_ops_get <- function(plot) {
+    get0("xy_ops", envir = plot$plot_env, inherits = FALSE)
+}
+
+.xy_orig_data_get <- function(plot) {
+    get0("xy_orig_data", envir = plot$plot_env, inherits = FALSE)
+}
+
+## Apply the recorded xy transform ops to a list of freshly computed layers.
+.xy_transform_layers <- function(layers, ops) {
+    lapply(layers, function(layer) {
+        if (!is.null(layer$data) && is.data.frame(layer$data)) {
+            layer$data <- .xy_ops_apply_df(layer$data, ops)
+        }
+        layer
+    })
+}
+
+rotate_plot_xy <- function(plot, angle = 0, flip = FALSE) {
+    d <- plot$data
+    if (!"x" %in% names(d) || !"y" %in% names(d)) return(plot)
+
+    cx <- mean(range(d$x, na.rm = TRUE))
+    cy <- mean(range(d$y, na.rm = TRUE))
+    ops <- .xy_ops_get(plot)
+    if (is.null(ops)) ops <- list()
+    orig <- .xy_orig_data_get(plot)
+    if (is.null(orig)) orig <- d
+    ops <- c(ops, list(list(angle = angle, flip = isTRUE(flip), cx = cx, cy = cy)))
+
+    plot$data <- .turn_df_xy(d, angle = angle, flip = flip, cx = cx, cy = cy)
     ## `aes(x = branch)` labels sit on branch midpoints. The midpoint is the
     ## average of the turned parent and node, not a rotation of the old `x`
     ## value (the branch no longer lies horizontally after a turn).
@@ -180,15 +226,31 @@ rotate_plot_xy <- function(plot, angle = 0, flip = FALSE) {
             x_name <- tryCatch(if (!is.null(mapping) && "x" %in% names(mapping))
                                    rlang::as_name(mapping$x) else NULL,
                                error = function(e) NULL)
-            if (identical(x_name, "branch") &&
-                all(c("branch.x", "branch.y") %in% names(plot$data))) {
+            is_branch_mapping <- identical(x_name, "branch") &&
+                all(c("branch.x", "branch.y") %in% names(plot$data))
+            if (is_branch_mapping) {
                 mapping$x <- rlang::quo(branch.x)
                 mapping$y <- rlang::quo(branch.y)
             }
-            ggplot2::ggproto(NULL, layer, data = turn(layer$data), mapping = mapping)
+            ## Tip-label layers compute their offset in data space; rewrite it
+            ## for the transformed axes and drop the elbow assumption.
+            new_data <- .turn_df_xy(layer$data, angle = angle,
+                                    flip = flip, cx = cx, cy = cy)
+            if (isTRUE(layer$geom$tiplab_auto_angle) && !is_branch_mapping) {
+                mapping <- .tiplab_rewrite_mapping(mapping, ops,
+                                                   align = isTRUE(layer$geom$tiplab_align))
+                if (!is.data.frame(new_data)) {
+                    new_data <- plot$data
+                }
+                v <- .xy_ops_vector(ops)
+                layer$geom_params$tiplab_vertical <- abs(v[2]) > abs(v[1])
+            }
+            ggplot2::ggproto(NULL, layer, data = new_data, mapping = mapping)
         })
     }
     plot$plot_env <- build_new_plot_env(plot$plot_env)
+    assign("xy_ops", ops, envir = plot$plot_env)
+    assign("xy_orig_data", orig, envir = plot$plot_env)
     plot
 }
 
@@ -218,6 +280,13 @@ ggplot_add.layout_ggtree <- function(object, plot, object_name, ...) {
         } else {
             function(x) round(Date2decimal(mrsd) + x)
         }
+        ## The source rectangular layout installed a y expansion; drop it so a
+        ## transformed plot matches ggtree(tr, layout = "dendrogram").
+        if (!is.null(plot$scales$get_scales("y"))) {
+            plot$scales$scales <- Filter(function(sc) {
+                !("y" %in% sc$aesthetics)
+            }, plot$scales$scales)
+        }
         obj <- list(scale_x_reverse(labels = labels),
                     coord_flip(clip = 'off')
                     )
@@ -231,7 +300,17 @@ ggplot_add.layout_ggtree <- function(object, plot, object_name, ...) {
             obj[[3]] <- scale_x_reverse(limits = object$xlim)
         }
     } else { ## rectangular
-        obj <- coord_cartesian(clip = 'off')
+        ## circular/fan/inward_circular installed a y scale with limits and
+        ## expansion; remove it so the transformed plot matches the direct
+        ## rectangular layout.
+        if (!is.null(plot$scales$get_scales("y"))) {
+            plot$scales$scales <- Filter(function(sc) {
+                !("y" %in% sc$aesthetics)
+            }, plot$scales$scales)
+        }
+        obj <- list(coord_cartesian(clip = 'off'),
+                    scale_y_continuous(expand = expansion(0, 0.6))
+                    )
     }
     plot <- ggplot_add(obj, plot, object_name, ...)
     plot$plot_env <- build_new_plot_env(plot$plot_env)
@@ -355,8 +434,12 @@ ggplot_add.tiplab <- function(object, plot, object_name, ...) {
     ## the label angle is derived from the branch at draw time; `elbow` tells
     ## the geom which end of the last branch segment to use, and `from_parent`
     ## whether the data carries the `parent` column needed for it
+    xy_ops <- .xy_ops_get(plot)
+    if (is.null(xy_ops)) xy_ops <- list()
     object$elbow <- layout_elbow(plot)
     object$from_parent <- tiplab_has_parent(object, plot)
+    object$per_id <- isTRUE(".id" %in% names(plot$data))
+    object$xy_ops <- xy_ops
     ly <- do.call(geom_tiplab_rectangular, object)
     ggplot_add(ly, plot, object_name, ...)
 }
@@ -413,9 +496,44 @@ ggplot_add.tiplab_ylab <- function(object, plot, object_name, ...) {
 }
 
 
+## If the plot carries a recorded Cartesian rotate/flip transform, run an
+## annotation add method on the untransformed data and transform the freshly
+## computed layers back. This keeps annotations added after layout_rotate()/
+## layout_flip() consistent with annotations added before.
+.xy_orig_plot <- function(plot) {
+    ops <- .xy_ops_get(plot)
+    if (is.null(ops) || length(ops) == 0L) return(NULL)
+    orig <- .xy_orig_data_get(plot)
+    if (is.null(orig)) return(NULL)
+    env2 <- build_new_plot_env(plot$plot_env)
+    assign(".xy_in_orig", TRUE, envir = env2)
+    p2 <- plot
+    p2$data <- orig
+    p2$plot_env <- env2
+    list(plot = p2, ops = ops)
+}
+
+.xy_orig_wrap <- function(fun, object, plot, object_name, ...) {
+    if (isTRUE(get0(".xy_in_orig", envir = plot$plot_env, inherits = FALSE))) {
+        return(NULL)
+    }
+    w <- .xy_orig_plot(plot)
+    if (is.null(w)) return(NULL)
+    n_old <- length(plot$layers)
+    res_orig <- fun(object, w$plot, object_name, ...)
+    if (length(res_orig$layers) <= n_old) return(plot)
+    new_layers <- res_orig$layers[(n_old + 1L):length(res_orig$layers)]
+    new_layers <- .xy_transform_layers(new_layers, w$ops)
+    res <- plot
+    res$layers <- c(res$layers, new_layers)
+    res
+}
+
 ##' @method ggplot_add cladelabel
 ##' @export
 ggplot_add.cladelabel <- function(object, plot, object_name, ...) {
+    wrapped <- .xy_orig_wrap(ggplot_add.cladelabel, object, plot, object_name, ...)
+    if (!is.null(wrapped)) return(wrapped)
     layout <- get_layout(plot)
     if (!is.character(layout)) {
         layout <- "rectangular"
@@ -426,7 +544,15 @@ ggplot_add.cladelabel <- function(object, plot, object_name, ...) {
     }
 
     object$mapping <- NULL
-    object$params <- list()
+    ## Extra parameters passed through `...` to `geom_cladelabel()` live on the
+    ## object itself; keep them so documented `fill` and other ggplot2
+    ## parameters are not silently dropped.
+    known <- c("node", "label", "offset", "offset.text", "extend", "align",
+               "barsize", "fontsize", "angle", "geom", "hjust", "color", "fill",
+               "family", "parse", "horizontal", "mapping", "params", "data",
+               "class")
+    extra_params <- object[setdiff(names(object), known)]
+    object$params <- extra_params
 
     if (!is.null(object$color)) {
         if (length(object$color) > 2) {
@@ -528,6 +654,9 @@ ggplot_add.cladelabel <- function(object, plot, object_name, ...) {
 
     object$color <- labelcolor
     text_params <- list(fontsize = object$fontsize, family = object$family, textcolour = labelcolor, hjust = object$hjust)
+    if (!is.null(object$fill) && object$geom == "label") {
+        text_params$fill <- object$fill
+    }
     annot_obj <- build_text_layer(data = textdata, object = object, params = text_params, layout = layout)
 
     bar_obj <- list(
@@ -554,6 +683,8 @@ ggplot_add.cladelabel <- function(object, plot, object_name, ...) {
 ##' @method ggplot_add cladelab
 ##' @export
 ggplot_add.cladelab <- function(object, plot, object_name, ...){
+    wrapped <- .xy_orig_wrap(ggplot_add.cladelab, object, plot, object_name, ...)
+    if (!is.null(wrapped)) return(wrapped)
     layout <- get_layout(plot)
     if (is.null(object$mapping) && (is.null(object$node) || is.null(object$label))){
         abort("mapping and node or label can't be NULL simultaneously, we can't get the
@@ -736,6 +867,8 @@ ggplot_add.cladelab <- function(object, plot, object_name, ...){
 ##' @importFrom rlang quo_name
 ##' @export
 ggplot_add.hilight <- function(object, plot, object_name, ...){
+    wrapped <- .xy_orig_wrap(ggplot_add.hilight, object, plot, object_name, ...)
+    if (!is.null(wrapped)) return(wrapped)
     layout <- get_layout(plot)
     if (!is.character(layout)) layout <- "rectangular"
     if (is.null(object$mapping) && is.null(object$node)){
@@ -745,9 +878,12 @@ ggplot_add.hilight <- function(object, plot, object_name, ...){
     }
     flag_names <- c("parent", "node", "branch.length", "label", "isTip", "x", "y", "branch", "angle")
     flag_tbl_tree <- all(flag_names %in% names(object$data))
-    if (flag_tbl_tree){
+    ## Clade bounds must be computed from the full tree, not from an
+    ## annotation data.frame that happens to be a subset carrying the tree
+    ## columns.
+    if (flag_tbl_tree && nrow(object$data) >= nrow(plot$data)) {
         framedat <- object$data
-    }else{
+    } else {
         framedat <- plot$data
     }
     group_cols <- .detect_tree_group_cols(framedat, plot = plot)
@@ -875,6 +1011,13 @@ ggplot_add.striplabel <- function(object, plot, object_name, ...) {
 
     build_strip_slices <- function(off_val) {
         if (length(group_cols) == 0L) {
+            if (!taxa_present_in(d, c(object$taxa1, object$taxa2))) {
+                bad <- c(object$taxa1, object$taxa2)[
+                    !vapply(c(object$taxa1, object$taxa2),
+                            function(x) taxa_present_in(d, x), logical(1))]
+                abort(paste0("The taxa id: ", paste(bad, collapse=", "),
+                             " can not be found in tree data."))
+            }
             res <- get_striplabel_position(d, object$taxa1, object$taxa2,
                                            off_val, object$align,
                                            object$extend, adjustRatio = 1.02)
@@ -1095,7 +1238,7 @@ ggplot_add.striplab <- function(object, plot, object_name, ...){
 ##' @method ggplot_add scale_ggtree
 ##' @export
 ggplot_add.scale_ggtree <- function(object, plot, object_name, ...) {
-    mrsd <- get("mrsd", envir = plot$plot_env)
+    mrsd <- get0("mrsd", envir = plot$plot_env, inherits = FALSE)
     if (!is.null(mrsd) && inherits(plot$data$x, "Date")) {
         x <- Date2decimal(plot$data$x)
     } else {
@@ -1108,17 +1251,21 @@ ggplot_add.scale_ggtree <- function(object, plot, object_name, ...) {
     if (length(breaks) == 0) {
         breaks <- graphics::hist(x, breaks=5, plot=FALSE)$breaks
     }
-    m <- attr(plot, "mapping")
+    m <- attr(plot, "data_axis")
+    if (is.null(m)) m <- attr(plot, "mapping")
+    if (!is.null(m) && !all(c("from", "to") %in% names(m))) m <- NULL
 
-    if (!is.null(mrsd) && inherits(m$to, "Date")) {
-        to <- Date2decimal(m$to)
-    } else {
+    if (!is.null(m)) {
         to <- m$to
-    }
-    
-    idx <- which(sapply(breaks, function(x) any(x > m$to)))
-    if (length(idx)) {
-        breaks <- breaks[-idx]
+        if (!is.null(mrsd) && inherits(to, "Date")) {
+            to <- Date2decimal(to)
+        }
+        idx <- which(vapply(breaks, function(b) any(b > to), logical(1)))
+        if (length(idx)) {
+            breaks <- breaks[-idx]
+        }
+    } else {
+        to <- numeric(0)
     }
 
     if (length(labels) == 0) {
@@ -1129,8 +1276,10 @@ ggplot_add.scale_ggtree <- function(object, plot, object_name, ...) {
         stop("breaks and labels should be in equal length.")
     }
 
-    breaks <- c(breaks, to)
-    labels <- c(labels, gsub("\\.", "", as.character(m$from)))
+    if (!is.null(m)) {
+        breaks <- c(breaks, to)
+        labels <- c(labels, gsub("\\.", "", as.character(m$from)))
+    }
 
     if (!is.null(mrsd) && inherits(plot$data$x, "Date")) {
         obj <- scale_x_date(breaks=decimal2Date(breaks), labels)
@@ -1166,25 +1315,57 @@ ggplot_add.taxalink <- function(object, plot, object_name, ...){
         taxa1 <- as.vector(object$taxa1)
         taxa2 <- as.vector(object$taxa2)
     }
-    node1 <- taxa2node(plot$data, taxa1)
-    node2 <- taxa2node(plot$data, taxa2)
-    if (any(is.na(node1)) || any(is.na(node2))){
-        missingtaxa <- c(taxa1[is.na(node1)], taxa2[is.na(node2)])
-        abort(paste0("The taxa: ", paste(missingtaxa, collapse=", "), " can not be found.")) 
-    }
-    x <- plot$data$x
-    y <- plot$data$y
-    if (!is.null(object$offset)){
-        tmpshift <- object$offset * (max(x, na.rm=TRUE)-min(x, na.rm=TRUE))
-        dat <- data.frame(x    = x[node1] + tmpshift,
-                          xend = x[node2] + tmpshift,
-                          y    = y[node1],
-                          yend = y[node2])
-    }else{
-        dat <- data.frame(x    = x[node1],
-                          xend = x[node2],
-                          y    = y[node1],
-                          yend = y[node2])
+    d_all <- plot$data
+    multi <- ".id" %in% names(d_all) && length(unique(d_all$.id)) > 1L
+    if (multi) {
+        rows <- list()
+        for (id in unique(d_all$.id)) {
+            sub <- d_all[d_all$.id == id, , drop = FALSE]
+            sub_tree <- structure(as.data.frame(sub),
+                                  class = c("tbl_tree", class(as.data.frame(sub))))
+            n1 <- taxa2node(sub_tree, taxa1)
+            n2 <- taxa2node(sub_tree, taxa2)
+            if (any(is.na(n1)) || any(is.na(n2)) ||
+                !all(n1 %in% sub$node) || !all(n2 %in% sub$node)) {
+                missingtaxa <- c(taxa1[is.na(n1) | !n1 %in% sub$node],
+                                 taxa2[is.na(n2) | !n2 %in% sub$node])
+                abort(paste0("The taxa: ", paste(unique(missingtaxa), collapse=", "),
+                             " can not be found."))
+            }
+            i1 <- match(n1, sub$node); i2 <- match(n2, sub$node)
+            if (!is.null(object$offset)) {
+                tmpshift <- object$offset * (max(sub$x, na.rm=TRUE) - min(sub$x, na.rm=TRUE))
+            } else tmpshift <- 0
+            rows[[length(rows) + 1L]] <- data.frame(
+                x = sub$x[i1] + tmpshift, xend = sub$x[i2] + tmpshift,
+                y = sub$y[i1], yend = sub$y[i2],
+                .id = sub$.id[1], stringsAsFactors = FALSE)
+        }
+        dat <- do.call(rbind, rows)
+    } else {
+        node1 <- taxa2node(d_all, taxa1)
+        node2 <- taxa2node(d_all, taxa2)
+        bad1 <- is.na(node1) | !node1 %in% d_all$node
+        bad2 <- is.na(node2) | !node2 %in% d_all$node
+        if (any(bad1) || any(bad2)){
+            missingtaxa <- c(taxa1[bad1], taxa2[bad2])
+            abort(paste0("The taxa: ", paste(missingtaxa, collapse=", "), " can not be found."))
+        }
+        i1 <- match(node1, d_all$node); i2 <- match(node2, d_all$node)
+        x <- d_all$x
+        y <- d_all$y
+        if (!is.null(object$offset)){
+            tmpshift <- object$offset * (max(x, na.rm=TRUE)-min(x, na.rm=TRUE))
+            dat <- data.frame(x    = x[i1] + tmpshift,
+                              xend = x[i2] + tmpshift,
+                              y    = y[i1],
+                              yend = y[i2])
+        }else{
+            dat <- data.frame(x    = x[i1],
+                              xend = x[i2],
+                              y    = y[i1],
+                              yend = y[i2])
+        }
     }
     if (!is.null(object$data) && !is.null(object$mapping)){
         object$data <- cbind(object$data, dat)
@@ -1208,5 +1389,4 @@ ggplot_add.taxalink <- function(object, plot, object_name, ...){
     }
     ggplot_add(obj, plot, object_name, ...)
 }
-
 

@@ -58,15 +58,28 @@ ggdoubletree <- function(x,
                          ...) {
     optimize_side <- match.arg(optimize_side)
 
-    tgram <- as_tanglegram(
-        x = x,
-        y = y,
-        assoc = assoc,
-        layout = layout,
-        ladderize = ladderize,
-        preserve_layers = preserve_layers,
-        ...
-    )
+    if (inherits(x, "cophylo") || inherits(x, "tanglegram")) {
+        ## Do not pass y/assoc through `...`: y = NULL would partial-match
+        ## fortify()'s yscale argument. A cophylo object already carries its
+        ## optimized rotations, so do not re-ladderize it by default.
+        tgram <- as_tanglegram(
+            x = x,
+            layout = layout,
+            ladderize = if (inherits(x, "cophylo")) FALSE else ladderize,
+            preserve_layers = preserve_layers,
+            ...
+        )
+    } else {
+        tgram <- as_tanglegram(
+            x = x,
+            y = y,
+            assoc = assoc,
+            layout = layout,
+            ladderize = ladderize,
+            preserve_layers = preserve_layers,
+            ...
+        )
+    }
     tgram$params$mirror <- isTRUE(mirror)
     tgram$params$gap <- gap
     tgram$params$optimize <- isTRUE(optimize)
@@ -206,16 +219,24 @@ as_tanglegram.default <- function(x,
 as_tanglegram.cophylo <- function(x,
                                   ...,
                                   layout = "rectangular",
-                                  ladderize = TRUE,
+                                  ladderize = FALSE,
                                   preserve_layers = TRUE) {
     trees <- x$trees
     if (is.null(trees) || length(trees) < 2) {
         stop("'cophylo' object must contain two trees in $trees.", call. = FALSE)
     }
     assoc <- x$assoc
+    dots <- list(...)
+    dots$y <- NULL
+    dots$assoc <- NULL
+    side_args <- function(tree, side) {
+        do.call(.as_tangle_side, c(list(tree, side = side, layout = layout,
+                                        ladderize = ladderize,
+                                        preserve_layers = preserve_layers), dots))
+    }
     new_tanglegram(
-        left = .as_tangle_side(trees[[1]], side = "left", layout = layout, ladderize = ladderize, preserve_layers = preserve_layers, ...),
-        right = .as_tangle_side(trees[[2]], side = "right", layout = layout, ladderize = ladderize, preserve_layers = preserve_layers, ...),
+        left = side_args(trees[[1]], "left"),
+        right = side_args(trees[[2]], "right"),
         assoc = assoc,
         call = match.call(),
         params = list(layout = layout, preserve_layers = preserve_layers)
@@ -277,8 +298,11 @@ as_tanglegram.cophylo <- function(x,
     df <- x$data
     .validate_tangle_tree_data(df, what = side)
     layers <- list()
-    if (isTRUE(preserve_layers) && length(x$layers) > 1) {
-        layers <- x$layers[-1]
+    if (isTRUE(preserve_layers) && length(x$layers) > 0) {
+        is_tree_layer <- vapply(x$layers, function(l) {
+            inherits(l$stat, c("StatTreeHorizontal", "StatTreeVertical", "StatTree"))
+        }, logical(1))
+        layers <- x$layers[!is_tree_layer]
     }
     list(
         side = side,
@@ -650,7 +674,11 @@ fortify.tanglegram <- function(model,
     left_plot_df$orig_node <- left_df$node
     right_plot_df$orig_node <- right_df$node
 
-    res <- rbind(left_plot_df, right_plot_df)
+    all_cols <- union(names(left_plot_df), names(right_plot_df))
+    for (nm in setdiff(all_cols, names(left_plot_df))) left_plot_df[[nm]] <- NA
+    for (nm in setdiff(all_cols, names(right_plot_df))) right_plot_df[[nm]] <- NA
+    res <- rbind(left_plot_df[, all_cols, drop = FALSE],
+                 right_plot_df[, all_cols, drop = FALSE])
     res <- calculate_branch_mid(res, layout = "rectangular")
     if ("angle" %in% names(res)) {
         res <- calculate_angle(res)
@@ -671,7 +699,11 @@ fortify.tanglegram <- function(model,
     attr(res, "tangle_optimize") <- optimized$diagnostics
     attr(res, "tangle_layers") <- list(
         left = .build_replay_layers(model$left$layers, left_plot_df, side = "left", left_width = left_width, right_width = right_width, gap = gap_value, node_offset = 0),
-        right = .build_replay_layers(model$right$layers, right_plot_df, side = if (isTRUE(mirror)) "right" else "left", left_width = left_width, right_width = right_width, gap = gap_value, node_offset = right_offset)
+        right = .build_replay_layers(model$right$layers, right_plot_df,
+                                     side = if (isTRUE(mirror)) "right" else "left",
+                                     left_width = left_width, right_width = right_width,
+                                     gap = gap_value, node_offset = right_offset,
+                                     x_shift = if (isTRUE(mirror)) 0 else left_width + gap_value)
     )
     res
 }
@@ -681,7 +713,7 @@ fortify.tanglegram <- function(model,
 fortify.cophylo <- function(model,
                             data,
                             layout = "rectangular",
-                            ladderize = TRUE,
+                            ladderize = FALSE,
                             gap = 0.08,
                             mirror = TRUE,
                             ...) {
@@ -701,7 +733,8 @@ fortify.cophylo <- function(model,
                                  left_width = 0,
                                  right_width = 0,
                                  gap = 0,
-                                 node_offset = 0) {
+                                 node_offset = 0,
+                                 x_shift = 0) {
     side <- match.arg(side)
     if (length(layers) == 0) {
         return(list())
@@ -725,6 +758,11 @@ fortify.cophylo <- function(model,
             gap = gap,
             node_offset = node_offset
         )
+        if (!is.null(x_shift) && x_shift != 0) {
+            shift_cols <- intersect(c("x", "xend", "xmin", "xmax", "xintercept", "branch", "branch.x"),
+                                    names(new_layer$data))
+            for (col in shift_cols) new_layer$data[[col]] <- new_layer$data[[col]] + x_shift
+        }
         new_layer
     })
 }
